@@ -152,16 +152,16 @@ configura con la propiedad Gradle `smartvoltApiUrl`:
 .\gradlew.bat assembleDebug
 
 # Teléfono físico en la misma red del PC
-.\gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.20:8080/
+.\gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.36:8080/
 
 # Release contra Render o Railway (HTTPS)
 .\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://mi-servicio.onrender.com/
 ```
 
 El valor por defecto de release es `https://smartvolt-api.onrender.com/` y debe reemplazarse
-por la URL real. En debug se permite HTTP local mediante `app/src/debug/AndroidManifest.xml`;
-en release el manifiesto principal mantiene `usesCleartextTraffic=false`, por lo que se exige
-HTTPS (o la URL HTTPS que se pase).
+por la URL real. En debug se permite HTTP local mediante `app/src/debug/AndroidManifest.xml`.
+Para la demo, el manifiesto principal también permite HTTP, así que el APK firmado puede apuntar
+a `http://IP_DEL_PC:8080/`. En producción se recomienda volver a `usesCleartextTraffic=false`.
 
 ### Probar contra el backend local
 

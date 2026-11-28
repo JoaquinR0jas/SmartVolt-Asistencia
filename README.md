@@ -102,8 +102,9 @@ La URL base se define con la propiedad Gradle `smartvoltApiUrl` y queda en
 
 El valor por defecto de debug es `http://10.0.2.2:8080/` (10.0.2.2 es el PC visto desde el
 emulador). El valor por defecto de release es `https://smartvolt-api.onrender.com/`, que debe
-reemplazarse por la URL real de Render o Railway. El tráfico HTTP sin TLS se permite solo en
-debug; release exige HTTPS o la URL HTTPS que se pase al compilar.
+reemplazarse por la URL real de Render o Railway. Para la demo, el manifiesto principal permite
+HTTP, así que el APK firmado también puede apuntar a `http://IP_DEL_PC:8080/`. En producción se
+recomienda volver a `usesCleartextTraffic=false` y usar HTTPS.
 
 Las cuentas son ficticias. La autenticación de demostración no representa un sistema real y
 no se deben cargar datos personales, credenciales ni llaves privadas.
@@ -144,7 +145,7 @@ excluyen clases Android/Compose generadas.
 Para apuntar a un teléfono físico o a producción:
 
 ```powershell
-.\gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.20:8080/
+.\gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.36:8080/
 .\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://mi-servicio.onrender.com/
 ```
 
