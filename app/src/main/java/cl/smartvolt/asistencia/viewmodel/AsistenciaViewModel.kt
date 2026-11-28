@@ -3,6 +3,9 @@ package cl.smartvolt.asistencia.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.faenaPorDefecto
@@ -25,7 +28,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,7 +43,9 @@ data class AsistenciaUiState(
     val mensaje: String? = null,
     val pendientes: Int = 0,
     val jornada: Jornada = Jornada(),
-    val ultimaMarca: Asistencia? = null
+    val ultimaMarca: Asistencia? = null,
+    val cargando: Boolean = true,
+    val error: String? = null
 ) {
     val dentroDeFaena: Boolean
         get() = distanciaMetros == null || distanciaMetros <= faena.radiusMeters
@@ -99,10 +103,13 @@ data class AsistenciaUiState(
 }
 
 // Controla permisos, ubicacion, baliza y registro de marcas
-class AsistenciaViewModel(application: Application) : AndroidViewModel(application) {
+class AsistenciaViewModel(
+    application: Application,
+    private val repositorio: Repositorio
+) : AndroidViewModel(application) {
 
-    private val asistenciaDao = AppDatabase.obtener(application).asistenciaDao()
-    private val faenaDao = AppDatabase.obtener(application).faenaDao()
+    // Constructor que usa viewModel() en Compose.
+    constructor(application: Application) : this(application, Contenedor.repositorio)
 
     private val ubicacion = Ubicacion(application)
     private val baliza = Baliza(application)
@@ -115,21 +122,33 @@ class AsistenciaViewModel(application: Application) : AndroidViewModel(applicati
     val uiState: StateFlow<AsistenciaUiState> = _uiState.asStateFlow()
 
     init {
-        // escuchamos las marcas y la faena activa para recalcular la jornada solo
+        cargar()
+    }
+
+    // Carga la faena y las marcas del trabajador. También se usa como acción de
+    // reintento cuando falla la red.
+    fun cargar() {
         viewModelScope.launch {
-            combine(
-                asistenciaDao.observarPorTrabajador(workerId),
-                asistenciaDao.observarPendientes(),
-                faenaDao.observarActiva()
-            ) { marcas, pendientes, faenaGuardada ->
-                Triple(marcas, pendientes, faenaGuardada ?: faenaPorDefecto())
-            }.collect { (marcas, pendientes, faena) ->
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                val marcas = repositorio.listarAsistencias(siteId = null, workerId = workerId)
                 _uiState.update {
                     it.copy(
+                        cargando = false,
                         faena = faena,
-                        pendientes = pendientes.size,
-                        jornada = Fechas.estadoJornada(marcas)
+                        pendientes = marcas.count { marca ->
+                            marca.syncState == Asistencia.PENDING_SYNC
+                        },
+                        jornada = Fechas.estadoJornada(marcas),
+                        error = null
                     )
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = mensajeDeRed(error))
                 }
             }
         }
@@ -169,7 +188,7 @@ class AsistenciaViewModel(application: Application) : AndroidViewModel(applicati
                 val escaneoPendiente = async { baliza.escanear() }
                 val lectura = lecturaPendiente.await()
                 val escaneo = escaneoPendiente.await()
-                val faena = faenaDao.obtener(siteId) ?: faenaPorDefecto()
+                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
                 val distancia = if (lectura.estado == EstadoUbicacion.LISTA &&
                     lectura.latitude != null && lectura.longitude != null
                 ) {
@@ -200,7 +219,10 @@ class AsistenciaViewModel(application: Application) : AndroidViewModel(applicati
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(mensaje = "No se pudo verificar la presencia. Intenta de nuevo.")
+                    it.copy(
+                        mensaje = "No se pudo verificar la presencia. Intenta de nuevo.",
+                        error = mensajeDeRed(error)
+                    )
                 }
             } finally {
                 _uiState.update { it.copy(verificando = false) }
@@ -214,7 +236,7 @@ class AsistenciaViewModel(application: Application) : AndroidViewModel(applicati
     // Registra la salida del dia
     fun registrarSalida() = registrar(Asistencia.TYPE_CHECK_OUT)
 
-    // Revisa la jornada y guarda la marca en Room
+    // Revisa la jornada y guarda la marca en el servidor
     private fun registrar(tipo: String) {
         val estado = _uiState.value
         if (estado.guardando) return
@@ -256,7 +278,7 @@ class AsistenciaViewModel(application: Application) : AndroidViewModel(applicati
                     mockSignal = lectura.simulada,
                     syncState = Asistencia.PENDING_SYNC
                 )
-                asistenciaDao.insertar(marca)
+                repositorio.guardarAsistencia(marca)
 
                 if (tipo == Asistencia.TYPE_CHECK_IN) {
                     notificacion.avisarEntrada()
@@ -272,11 +294,16 @@ class AsistenciaViewModel(application: Application) : AndroidViewModel(applicati
                             "Guardada en este dispositivo y pendiente de sincronización."
                     )
                 }
+                // Refresca la jornada y los pendientes con lo que quedó en el servidor.
+                cargar()
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(mensaje = "No se pudo guardar la marca. Intenta de nuevo.")
+                    it.copy(
+                        mensaje = "No se pudo guardar la marca. Intenta de nuevo.",
+                        error = mensajeDeRed(error)
+                    )
                 }
             } finally {
                 _uiState.update { it.copy(guardando = false) }

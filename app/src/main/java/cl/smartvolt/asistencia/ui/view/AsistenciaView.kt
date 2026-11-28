@@ -47,6 +47,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -61,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.ui.components.MapaUbicacion
+import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.ResourceStatusCard
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
@@ -131,8 +133,31 @@ fun AsistenciaView(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Asistencia",
-                    subtitle = "${Sesion.cuenta?.roleLabel ?: "Demo"} - ${estado.faena.name}"
+                    subtitle = "${Sesion.cuenta?.roleLabel ?: "Demo"} - ${estado.faena.name}",
+                    trailing = {
+                        IconButton(onClick = viewModel::cargar) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Actualizar asistencia"
+                            )
+                        }
+                    }
                 )
+
+                if (estado.cargando) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+                estado.error?.let { mensaje ->
+                    Spacer(Modifier.height(10.dp))
+                    MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
+                }
 
                 Spacer(Modifier.height(16.dp))
                 // RESUMEN DE PRESENCIA

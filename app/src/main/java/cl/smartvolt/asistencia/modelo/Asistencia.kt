@@ -1,12 +1,8 @@
 package cl.smartvolt.asistencia.modelo
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
 // una marca es una entrada o una salida, no las dos juntas
-@Entity(tableName = "asistencias")
+// data class simple: la persistencia ahora vive en el microservicio REST
 data class Asistencia(
-    @PrimaryKey
     val id: String,
     val workerId: String,
     val siteId: String,

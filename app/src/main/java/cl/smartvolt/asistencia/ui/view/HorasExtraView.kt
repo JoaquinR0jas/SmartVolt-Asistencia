@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -36,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +63,7 @@ import cl.smartvolt.asistencia.modelo.EstadoSolicitud
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.WorkerRole
 import cl.smartvolt.asistencia.ui.components.EmptyState
+import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.ui.components.StatusPill
@@ -80,8 +83,8 @@ fun HorasExtraView(
     onVolver: () -> Unit,
     viewModel: HorasExtraViewModel = viewModel()
 ) {
-    val solicitudes by viewModel.solicitudes.collectAsState()
     val estado by viewModel.uiState.collectAsState()
+    val solicitudes = estado.solicitudes
 
     // Limpia el mensaje al cambiar de usuario
     LaunchedEffect(cuenta.workerId) { viewModel.limpiarMensaje() }
@@ -95,7 +98,10 @@ fun HorasExtraView(
             guardando = estado.guardando,
             errores = estado.errores,
             onSolicitar = viewModel::solicitar,
-            onVolver = onVolver
+            onVolver = onVolver,
+            cargando = estado.cargando,
+            error = estado.error,
+            onActualizar = viewModel::cargar
         )
     } else {
         AdministrarSolicitudes(
@@ -103,7 +109,10 @@ fun HorasExtraView(
             mensaje = estado.mensaje,
             onAprobar = viewModel::aprobar,
             onRechazar = viewModel::rechazar,
-            onVolver = onVolver
+            onVolver = onVolver,
+            cargando = estado.cargando,
+            error = estado.error,
+            onActualizar = viewModel::cargar
         )
     }
 }
@@ -118,7 +127,10 @@ private fun FormularioObrero(
     guardando: Boolean,
     errores: cl.smartvolt.asistencia.util.Validaciones.ErroresHoraExtra,
     onSolicitar: (LocalDate?, String, String, String) -> Unit,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    cargando: Boolean,
+    error: String?,
+    onActualizar: () -> Unit
 ) {
     val hoy = remember { LocalDate.now() }
     var fechaMillis by rememberSaveable {
@@ -151,8 +163,30 @@ private fun FormularioObrero(
                 SmartVoltTopBar(
                     title = "Solicitar horas extra",
                     subtitle = "Trabajador - ${cuenta.siteName}",
-                    onBack = onVolver
+                    onBack = onVolver,
+                    trailing = {
+                        IconButton(onClick = onActualizar) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Actualizar solicitudes"
+                            )
+                        }
+                    }
                 )
+                if (cargando) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+                error?.let { mensaje ->
+                    Spacer(Modifier.height(10.dp))
+                    MensajeError(mensaje = mensaje, onReintentar = onActualizar)
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Completa los datos. El administrador revisará tu solicitud.",
@@ -318,7 +352,10 @@ private fun AdministrarSolicitudes(
     mensaje: String?,
     onAprobar: (String) -> Unit,
     onRechazar: (String, String) -> Unit,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    cargando: Boolean,
+    error: String?,
+    onActualizar: () -> Unit
 ) {
     var rechazoDe by remember { mutableStateOf<SolicitudHoraExtra?>(null) }
     // las pendientes van arriba, las resueltas quedan abajo como historial
@@ -338,8 +375,30 @@ private fun AdministrarSolicitudes(
                 SmartVoltTopBar(
                     title = "Horas extra",
                     subtitle = "Administración",
-                    onBack = onVolver
+                    onBack = onVolver,
+                    trailing = {
+                        IconButton(onClick = onActualizar) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Actualizar solicitudes"
+                            )
+                        }
+                    }
                 )
+                if (cargando) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+                error?.let { mensaje ->
+                    Spacer(Modifier.height(10.dp))
+                    MensajeError(mensaje = mensaje, onReintentar = onActualizar)
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

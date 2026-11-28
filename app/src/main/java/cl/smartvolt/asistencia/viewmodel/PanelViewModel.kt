@@ -1,17 +1,20 @@
 package cl.smartvolt.asistencia.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.faenaPorDefecto
 import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.Sesion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // Datos del panel de faena
@@ -21,14 +24,18 @@ data class PanelUiState(
     val totalTrabajadores: Int = 0,
     val presentes: Int = 0,
     val conSalida: Int = 0,
-    val pendientes: Int = 0
+    val pendientes: Int = 0,
+    val cargando: Boolean = true,
+    val error: String? = null
 )
 
-// Calcula presentes, salidas y pendientes del dia
-class PanelViewModel(application: Application) : AndroidViewModel(application) {
+// Calcula presentes, salidas y pendientes del dia con una carga puntual
+class PanelViewModel(
+    private val repositorio: Repositorio
+) : ViewModel() {
 
-    private val asistenciaDao = AppDatabase.obtener(application).asistenciaDao()
-    private val faenaDao = AppDatabase.obtener(application).faenaDao()
+    // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
+    constructor() : this(Contenedor.repositorio)
 
     // Faena de la sesion actual
     private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
@@ -37,29 +44,45 @@ class PanelViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<PanelUiState> = _uiState.asStateFlow()
 
     init {
-        // nos quedamos con la última marca de cada trabajador y de ahí salen los contadores
+        cargar()
+    }
+
+    // Trae las marcas de la faena y recalcula los contadores del dia
+    fun cargar() {
         viewModelScope.launch {
-            combine(
-                asistenciaDao.observarPorFaena(siteId),
-                faenaDao.observarActiva()
-            ) { marcas, faenaGuardada ->
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                val marcas = repositorio.listarAsistencias(siteId = siteId, workerId = null)
                 val hoy = marcas.filter { Fechas.esHoy(it.timestampMillis) }
                 val ultimas = hoy.groupBy { it.workerId }
                     .mapValues { (_, lista) -> lista.maxByOrNull { it.timestampMillis } }
 
-                PanelUiState(
-                    faena = faenaGuardada ?: faenaPorDefecto(),
-                    marcasHoy = hoy.sortedBy { it.timestampMillis },
-                    totalTrabajadores = ultimas.size,
-                    presentes = ultimas.values.count {
-                        it?.type == Asistencia.TYPE_CHECK_IN
-                    },
-                    conSalida = ultimas.values.count {
-                        it?.type == Asistencia.TYPE_CHECK_OUT
-                    },
-                    pendientes = hoy.count { it.syncState == Asistencia.PENDING_SYNC }
-                )
-            }.collect { _uiState.value = it }
+                _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        faena = faena,
+                        marcasHoy = hoy.sortedBy { marca -> marca.timestampMillis },
+                        totalTrabajadores = ultimas.size,
+                        presentes = ultimas.values.count { marca ->
+                            marca?.type == Asistencia.TYPE_CHECK_IN
+                        },
+                        conSalida = ultimas.values.count { marca ->
+                            marca?.type == Asistencia.TYPE_CHECK_OUT
+                        },
+                        pendientes = hoy.count { marca ->
+                            marca.syncState == Asistencia.PENDING_SYNC
+                        },
+                        error = null
+                    )
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = mensajeDeRed(error))
+                }
+            }
         }
     }
 }

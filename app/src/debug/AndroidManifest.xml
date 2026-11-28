@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en debug se permite tráfico HTTP sin TLS para hablar con el backend
+     local del PC (http://10.0.2.2:8080/ o http://IP_DEL_PC:8080/). En release
+     el manifiesto principal mantiene usesCleartextTraffic=false y se exige HTTPS. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic" />
+
+</manifest>

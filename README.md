@@ -24,19 +24,21 @@ reales de trabajadores.
 ## Stack
 
 Kotlin con Jetpack Compose y Material 3, arquitectura MVVM simple, ViewModel con StateFlow,
-Navigation Compose, Room sobre SQLite, corrutinas y pruebas unitarias con JUnit. El control
-de versiones está en GitHub y la planificación de tareas en Trello.
+Navigation Compose, Retrofit + Gson contra un microservicio Spring Boot con SQLite, corrutinas
+y pruebas con JUnit 4, MockK, Robolectric y Compose UI Test. La cobertura se mide con JaCoCo.
+El control de versiones está en GitHub y la planificación de tareas en Trello.
 
 ## Estructura del proyecto
 
-El código está separado en cuatro capas simples, sin repository ni factories:
+El código está separado en capas simples:
 
 | Carpeta | Contenido |
 |---|---|
-| `modelo/` | Entidades Room, DAOs, cuentas demo y cálculo del reporte mensual |
-| `viewmodel/` | Base de datos y ViewModels que leen la sesión y usan los DAO |
+| `modelo/` | Data classes de dominio, cuentas demo y cálculo del reporte mensual |
+| `datos/` | `ApiService`, `Repositorio`, `RepositorioRemoto`, `Contenedor` y `AuthRepository` |
+| `viewmodel/` | ViewModels que cargan datos con el repositorio y manejan carga/error |
 | `ui/view/` | Pantallas de Compose y navegación |
-| `ui/components/` | Tarjetas, etiquetas y mapa reutilizables |
+| `ui/components/` | Tarjetas, etiquetas, errores y mapa reutilizables |
 | `ui/theme/` | Colores, tipografía y tema azul |
 | `util/` | Sesión, GPS, baliza, permisos, geocerca, fechas y exportaciones |
 
@@ -72,8 +74,7 @@ marcadas y tampoco se suman. El registro es solo de horas.
 La pantalla de marcación pide ubicación y una baliza BLE cercana antes de habilitar el botón.
 Además compara la lectura del GPS con el centro de la faena y no registra si el trabajador
 está fuera del radio configurado. Si falta algo, explica qué pasa y no guarda nada. Cada marca
-nace como pendiente de sincronización y la interfaz lo dice así, porque todavía no hay
-servidor que la valide.
+se envía al microservicio con estado pendiente de sincronización y la interfaz lo indica.
 
 ## Cuentas de demostración
 
@@ -83,19 +84,26 @@ servidor que la valide.
 | Capataz | `capataz@smartvolt.cl` | `demo1234` |
 | Administrador | `admin@smartvolt.cl` | `demo1234` |
 
-## Almacenamiento y datos
+## Datos y API
 
-La asistencia, las solicitudes y la faena viven en Room, base `smartvolt.db`, y sobreviven al
-cierre de la aplicación. La base está en la versión 2 y usa migración destructiva: al
-actualizar desde una versión anterior se pierden los datos guardados, algo aceptable para esta
-demo. Tiene tres tablas:
+La app ya no usa Room. La faena, las asistencias y las solicitudes de horas extra viven en el
+microservicio de `backend/` y la app las consume con Retrofit. Cada pantalla hace una carga
+puntual, muestra un indicador de carga y un mensaje de error con botón de reintento o
+actualización. El login sigue siendo local y pasa por la interfaz `AuthRepository`.
 
-- `asistencias`: marcas de entrada y salida con GPS, baliza y estado de sincronización.
-- `faenas`: nombre, dirección, centro y radio de marcación.
-- `solicitudes_horas_extra`: solicitudes y decisiones del administrador.
+La URL base se define con la propiedad Gradle `smartvoltApiUrl` y queda en
+`BuildConfig.API_BASE_URL`:
 
-Cada ViewModel abre la base con `AppDatabase.obtener(getApplication())` y usa directamente los
-DAO. La faena por defecto se escribe recién en el primer guardado.
+| Uso | Propiedad o URL |
+|---|---|
+| Emulador Android (por defecto) | `-PsmartvoltApiUrl=http://10.0.2.2:8080/` |
+| Teléfono en la misma red | `-PsmartvoltApiUrl=http://IP_DEL_PC:8080/` |
+| Producción (release) | `-PsmartvoltApiUrl=https://TU-SERVICIO.onrender.com/` |
+
+El valor por defecto de debug es `http://10.0.2.2:8080/` (10.0.2.2 es el PC visto desde el
+emulador). El valor por defecto de release es `https://smartvolt-api.onrender.com/`, que debe
+reemplazarse por la URL real de Render o Railway. El tráfico HTTP sin TLS se permite solo en
+debug; release exige HTTPS o la URL HTTPS que se pase al compilar.
 
 Las cuentas son ficticias. La autenticación de demostración no representa un sistema real y
 no se deben cargar datos personales, credenciales ni llaves privadas.
@@ -116,19 +124,36 @@ Android y sin permisos de almacenamiento:
 
 1. Clonar el repositorio y abrirlo en Android Studio.
 2. Esperar la sincronización de Gradle y aceptar el SDK que pida.
-3. Elegir la configuración `app` y un emulador o teléfono conectado.
-4. Ejecutar con el botón Run.
+3. Levantar el backend local (ver sección Backend) en `http://localhost:8080`.
+4. Elegir la configuración `app` y un emulador o teléfono conectado.
+5. Ejecutar con el botón Run. En el emulador la app usa `http://10.0.2.2:8080/`.
 
 Desde PowerShell:
 
 ```powershell
-.\gradlew.bat assembleDebug        # compilar
-.\gradlew.bat testDebugUnitTest    # 19 pruebas unitarias
-.\gradlew.bat lintDebug            # análisis estático
+.\gradlew.bat testDebugUnitTest                                  # 29 pruebas unitarias
+.\gradlew.bat assembleDebug                                      # APK debug
+.\gradlew.bat assembleRelease                                    # APK release firmado
+.\gradlew.bat jacocoTestReport                                   # cobertura HTML/XML
+.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --console=plain
 ```
 
-Para el APK firmado se usa Build > Generate Signed App Bundle or APK en Android Studio, con
-el keystore fuera del repositorio.
+La cobertura queda en `app/build/reports/jacoco/jacocoTestReport/html/index.html` y se
+excluyen clases Android/Compose generadas.
+
+Para apuntar a un teléfono físico o a producción:
+
+```powershell
+.\gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.20:8080/
+.\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://mi-servicio.onrender.com/
+```
+
+### Firma release
+
+El keystore de demo está en `app/smartvolt-release.jks` (alias `smartvolt`) y sus credenciales
+locales en `keystore.properties`. Ambos están en `.gitignore`; la plantilla pública es
+`keystore.properties.example`. El APK firmado se genera con `assembleRelease` y en esta entrega
+se copió a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk`.
 
 ## Limitaciones
 
@@ -137,8 +162,9 @@ teléfono físico y una baliza autorizada, así que la matriz de pruebas de camp
 pendiente. La ubicación simulada se advierte, pero no bloquea el registro, y no hay cola de
 revisión.
 
-El backend REST ya existe en `backend/`, pero la app Android todavía no lo consume: la
-migración de Room a Retrofit corresponde a la siguiente etapa.
+El backend REST está en `backend/` y la app Android ya lo consume con Retrofit. Para probar sin
+el backend levantado, las pantallas muestran el error de red y el botón de reintento; no hay
+copia local de los datos.
 
 ## Backend
 
@@ -151,10 +177,15 @@ cd backend
 $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat test
 .\gradlew.bat bootRun       # http://localhost:8080
+
+# Sembrar datos de demostración de noviembre de 2026
+Invoke-RestMethod -Method Post http://localhost:8080/api/demo/seed
 ```
 
-Las instrucciones completas, variables de entorno y ejemplos curl están en
-[backend/README.md](backend/README.md).
+Para el emulador se usa `http://10.0.2.2:8080/`; para un teléfono, la IP del PC en la misma
+red. Al publicar en Render o Railway se usa esa URL HTTPS en release con
+`-PsmartvoltApiUrl=https://.../`. Las instrucciones completas, variables de entorno y ejemplos
+curl están en [backend/README.md](backend/README.md).
 
 ## Documentación
 

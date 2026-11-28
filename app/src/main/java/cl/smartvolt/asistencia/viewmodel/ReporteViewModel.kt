@@ -1,8 +1,10 @@
 package cl.smartvolt.asistencia.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.DemoDirectory
 import cl.smartvolt.asistencia.modelo.MonthlyReport
@@ -14,7 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -23,15 +24,17 @@ data class ReporteUiState(
     val mes: YearMonth = YearMonth.now(),
     val reporte: MonthlyReport? = null,
     val cargando: Boolean = true,
-    val siteName: String = ""
+    val siteName: String = "",
+    val error: String? = null
 )
 
-// Arma el reporte mensual de la faena
-class ReporteViewModel(application: Application) : AndroidViewModel(application) {
+// Arma el reporte mensual de la faena con datos traídos del servidor
+class ReporteViewModel(
+    private val repositorio: Repositorio
+) : ViewModel() {
 
-    private val asistenciaDao = AppDatabase.obtener(application).asistenciaDao()
-    private val solicitudDao = AppDatabase.obtener(application).solicitudHoraExtraDao()
-    private val faenaDao = AppDatabase.obtener(application).faenaDao()
+    // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
+    constructor() : this(Contenedor.repositorio)
 
     private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
 
@@ -56,15 +59,15 @@ class ReporteViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Junta marcas y solicitudes y arma el reporte
-    private fun cargar() {
+    fun cargar() {
         val mes = _uiState.value.mes
         // el reporte se arma al vuelo juntando marcas y solicitudes del mes
         viewModelScope.launch {
-            _uiState.update { it.copy(cargando = true) }
+            _uiState.update { it.copy(cargando = true, error = null) }
             try {
-                val asistencias = asistenciaDao.observarPorFaena(siteId).first()
-                val solicitudes = solicitudDao.listarPorFaena(siteId)
-                val faena = faenaDao.obtener(siteId) ?: faenaPorDefecto()
+                val asistencias = repositorio.listarAsistencias(siteId = siteId, workerId = null)
+                val solicitudes = repositorio.listarSolicitudes(siteId = siteId, workerId = null)
+                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
 
                 val reporte = MonthlyReportCalculator.build(
                     events = asistencias,
@@ -77,13 +80,20 @@ class ReporteViewModel(application: Application) : AndroidViewModel(application)
 
                 if (_uiState.value.mes == mes) {
                     _uiState.update {
-                        it.copy(reporte = reporte, cargando = false, siteName = faena.name)
+                        it.copy(
+                            reporte = reporte,
+                            cargando = false,
+                            siteName = faena.name,
+                            error = null
+                        )
                     }
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (error: Exception) {
-                _uiState.update { it.copy(cargando = false) }
+                _uiState.update {
+                    it.copy(cargando = false, error = mensajeDeRed(error))
+                }
             }
         }
     }

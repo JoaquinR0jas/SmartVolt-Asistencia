@@ -20,12 +20,14 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -46,6 +48,7 @@ import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.ReportDay
 import cl.smartvolt.asistencia.modelo.ReportWorker
 import cl.smartvolt.asistencia.modelo.formatDuration
+import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.ReporteCsv
@@ -120,7 +123,15 @@ fun ReporteView(
             SmartVoltTopBar(
                 title = "Registro del mes",
                 subtitle = "Administración - $nombreFaena",
-                onBack = onVolver
+                onBack = onVolver,
+                trailing = {
+                    IconButton(onClick = viewModel::cargar) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Actualizar reporte"
+                        )
+                    }
+                }
             )
             Spacer(Modifier.height(12.dp))
 
@@ -130,6 +141,21 @@ fun ReporteView(
                 onAnterior = viewModel::mesAnterior,
                 onSiguiente = viewModel::mesSiguiente
             )
+
+            if (estado.cargando) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+            estado.error?.let { mensaje ->
+                Spacer(Modifier.height(12.dp))
+                MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
+            }
 
             Spacer(Modifier.height(16.dp))
             val reporte = estado.reporte

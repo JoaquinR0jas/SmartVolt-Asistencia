@@ -1,8 +1,10 @@
 package cl.smartvolt.asistencia.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.WorkerRole
@@ -10,44 +12,66 @@ import cl.smartvolt.asistencia.util.Sesion
 import cl.smartvolt.asistencia.util.Validaciones
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Errores y mensajes del formulario de horas extra
+// Errores, mensajes y solicitudes del formulario de horas extra
 data class HorasExtraUiState(
     val errores: Validaciones.ErroresHoraExtra = Validaciones.ErroresHoraExtra(),
     val mensaje: String? = null,
-    val guardando: Boolean = false
+    val guardando: Boolean = false,
+    val cargando: Boolean = true,
+    val error: String? = null,
+    val solicitudes: List<SolicitudHoraExtra> = emptyList()
 )
 
-// Crea, aprueba y rechaza solicitudes de horas extra
-class HorasExtraViewModel(application: Application) : AndroidViewModel(application) {
+// Crea, aprueba y rechaza solicitudes de horas extra contra el microservicio
+class HorasExtraViewModel(
+    private val repositorio: Repositorio
+) : ViewModel() {
 
-    private val dao = AppDatabase.obtener(application).solicitudHoraExtraDao()
+    // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
+    constructor() : this(Contenedor.repositorio)
+
     private val cuenta = Sesion.cuenta
 
     private val workerId = cuenta?.workerId ?: Asistencia.WORKER_ID
     private val siteId = cuenta?.siteId ?: Asistencia.SITE_ID
+    private val esAdmin = cuenta?.role == WorkerRole.ADMIN
 
     private val _uiState = MutableStateFlow(HorasExtraUiState())
     val uiState: StateFlow<HorasExtraUiState> = _uiState.asStateFlow()
 
-    // El admin ve toda la faena, el obrero solo lo suyo
-    val solicitudes: StateFlow<List<SolicitudHoraExtra>> =
-        if (cuenta?.role == WorkerRole.ADMIN) {
-            dao.observarPorFaena(siteId)
-        } else {
-            dao.observarPorTrabajador(workerId)
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList()
-        )
+    init {
+        cargar()
+    }
+
+    // El admin ve toda la faena, el obrero solo lo suyo.
+    fun cargar() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                val solicitudes = if (esAdmin) {
+                    repositorio.listarSolicitudes(siteId = siteId, workerId = null)
+                } else {
+                    repositorio.listarSolicitudes(siteId = null, workerId = workerId)
+                }
+                _uiState.update {
+                    it.copy(cargando = false, solicitudes = solicitudes, error = null)
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = mensajeDeRed(error))
+                }
+            }
+        }
+    }
 
     // Valida y guarda una solicitud nueva
     fun solicitar(fecha: LocalDate?, desde: String, hasta: String, motivo: String) {
@@ -63,10 +87,10 @@ class HorasExtraViewModel(application: Application) : AndroidViewModel(applicati
 
             is Validaciones.ResultadoHoraExtra.Valida -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(guardando = true, mensaje = null) }
+                    _uiState.update { it.copy(guardando = true, mensaje = null, error = null) }
                     try {
                         val datos = resultado.datos
-                        dao.guardar(
+                        repositorio.crearSolicitud(
                             SolicitudHoraExtra(
                                 approvalId = "OT-${UUID.randomUUID()}",
                                 workerId = workerId,
@@ -88,11 +112,16 @@ class HorasExtraViewModel(application: Application) : AndroidViewModel(applicati
                                 mensaje = "Solicitud enviada. Puedes revisar su estado aquí."
                             )
                         }
+                        // La lista se recarga desde el servidor después de guardar.
+                        cargar()
+                    } catch (cancelado: CancellationException) {
+                        throw cancelado
                     } catch (error: Exception) {
                         _uiState.update {
                             it.copy(
                                 guardando = false,
-                                mensaje = "No se pudo guardar la solicitud. Intenta de nuevo."
+                                mensaje = "No se pudo guardar la solicitud. Intenta de nuevo.",
+                                error = mensajeDeRed(error)
                             )
                         }
                     }
@@ -119,13 +148,26 @@ class HorasExtraViewModel(application: Application) : AndroidViewModel(applicati
         nota: String?,
         mensaje: String
     ) {
-        // aprobar y rechazar terminan acá, solo cambia el estado
+        // aprobar y rechazar terminan acá, solo cambia el estado en el servidor
         viewModelScope.launch {
             try {
-                dao.decidir(approvalId, estado, cuenta?.workerId.orEmpty(), nota)
-                _uiState.update { it.copy(mensaje = mensaje) }
+                repositorio.decidirSolicitud(
+                    approvalId = approvalId,
+                    estado = estado,
+                    approverId = cuenta?.workerId.orEmpty(),
+                    nota = nota
+                )
+                _uiState.update { it.copy(mensaje = mensaje, error = null) }
+                cargar()
+            } catch (cancelado: CancellationException) {
+                throw cancelado
             } catch (error: Exception) {
-                _uiState.update { it.copy(mensaje = "No se pudo actualizar la solicitud.") }
+                _uiState.update {
+                    it.copy(
+                        mensaje = "No se pudo actualizar la solicitud.",
+                        error = mensajeDeRed(error)
+                    )
+                }
             }
         }
     }

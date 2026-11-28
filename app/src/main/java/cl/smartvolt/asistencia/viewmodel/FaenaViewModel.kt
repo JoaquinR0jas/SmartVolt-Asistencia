@@ -3,6 +3,9 @@ package cl.smartvolt.asistencia.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.faenaPorDefecto
 import cl.smartvolt.asistencia.util.Sesion
@@ -28,16 +31,22 @@ data class FaenaUiState(
     val guardando: Boolean = false,
     val ubicacionEnCurso: Boolean = false,
     val mensaje: String? = null,
-    val guardado: Boolean = false
+    val guardado: Boolean = false,
+    val error: String? = null
 ) {
     val latitudPreview: Double? get() = latitud.replace(',', '.').toDoubleOrNull()
     val longitudPreview: Double? get() = longitud.replace(',', '.').toDoubleOrNull()
 }
 
 // acá se edita la faena, o sea el lugar y el radio donde se puede marcar
-class FaenaViewModel(application: Application) : AndroidViewModel(application) {
+class FaenaViewModel(
+    application: Application,
+    private val repositorio: Repositorio
+) : AndroidViewModel(application) {
 
-    private val dao = AppDatabase.obtener(application).faenaDao()
+    // Constructor que usa viewModel() en Compose.
+    constructor(application: Application) : this(application, Contenedor.repositorio)
+
     private val ubicacion = Ubicacion(application)
     private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
 
@@ -51,16 +60,26 @@ class FaenaViewModel(application: Application) : AndroidViewModel(application) {
     // Trae la faena guardada o usa la de ejemplo
     fun cargar() {
         viewModelScope.launch {
-            val faena = dao.obtener(siteId) ?: faenaPorDefecto()
-            _uiState.update {
-                it.copy(
-                    nombre = faena.name,
-                    direccion = faena.address,
-                    radio = faena.radiusMeters.toString(),
-                    latitud = formato(faena.latitude),
-                    longitud = formato(faena.longitude),
-                    cargando = false
-                )
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                _uiState.update {
+                    it.copy(
+                        nombre = faena.name,
+                        direccion = faena.address,
+                        radio = faena.radiusMeters.toString(),
+                        latitud = formato(faena.latitude),
+                        longitud = formato(faena.longitude),
+                        cargando = false,
+                        error = null
+                    )
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = mensajeDeRed(error))
+                }
             }
         }
     }
@@ -121,12 +140,12 @@ class FaenaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Valida y guarda la faena en Room
+    // Valida y guarda la faena en el servidor
     fun guardar() {
         val estado = _uiState.value
         if (estado.guardando) return
 
-        // si la validación falla no tocamos la base, solo mostramos los errores
+        // si la validación falla no tocamos el servidor, solo mostramos los errores
         when (val resultado = Validaciones.validarFaena(
             name = estado.nombre,
             address = estado.direccion,
@@ -140,12 +159,17 @@ class FaenaViewModel(application: Application) : AndroidViewModel(application) {
             is Validaciones.ResultadoFaena.Valida -> {
                 viewModelScope.launch {
                     _uiState.update {
-                        it.copy(guardando = true, errores = Validaciones.ErroresFaena(), mensaje = null)
+                        it.copy(
+                            guardando = true,
+                            errores = Validaciones.ErroresFaena(),
+                            mensaje = null,
+                            error = null
+                        )
                     }
                     try {
-                        val anterior = dao.obtener(siteId) ?: faenaPorDefecto()
+                        val anterior = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
                         val datos = resultado.datos
-                        dao.guardar(
+                        repositorio.guardarFaena(
                             anterior.copy(
                                 name = datos.name,
                                 address = datos.address,
@@ -162,13 +186,16 @@ class FaenaViewModel(application: Application) : AndroidViewModel(application) {
                                 mensaje = "Faena actualizada."
                             )
                         }
+                        // Refresca los datos guardados en el servidor.
+                        cargar()
                     } catch (cancelado: CancellationException) {
                         throw cancelado
                     } catch (error: Exception) {
                         _uiState.update {
                             it.copy(
                                 guardando = false,
-                                mensaje = "No se pudo guardar la faena. Intenta de nuevo."
+                                mensaje = "No se pudo guardar la faena. Intenta de nuevo.",
+                                error = mensajeDeRed(error)
                             )
                         }
                     }

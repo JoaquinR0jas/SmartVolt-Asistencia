@@ -1,10 +1,9 @@
 package cl.smartvolt.asistencia.viewmodel
 
-import android.app.Application
-import android.util.Patterns
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import cl.smartvolt.asistencia.datos.AuthRepository
+import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.DemoDirectory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,11 +19,21 @@ data class LoginUiState(
     val mostrarClave: Boolean = false
 )
 
-// Valida el correo y la contrasena contra las cuentas demo
-class LoginViewModel(application: Application) : AndroidViewModel(application) {
+// Valida el correo y la contrasena contra las cuentas demo.
+// El login sigue siendo local, pero pasa por AuthRepository para poder mockearlo.
+class LoginViewModel(
+    private val authRepository: AuthRepository
+) : ViewModel() {
+
+    // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
+    constructor() : this(Contenedor.auth)
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+
+    // Formato de correo equivalente al que usa Android, sin depender de Patterns
+    // para que las pruebas unitarias corran en la JVM.
+    private val formatoCorreo = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
 
     // Guarda el correo y limpia el error anterior
     fun actualizarCorreo(valor: String) {
@@ -44,10 +53,10 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     // Revisa los datos y devuelve la cuenta si existe
     fun ingresar(): DemoAccount? {
         val estado = _uiState.value
-        // login contra las cuentas demo, todavía no hay backend
+        // login contra las cuentas demo, todavía no hay backend de usuarios
         val errorCorreo = when {
             estado.correo.isBlank() -> "Ingresa tu correo electrónico."
-            !Patterns.EMAIL_ADDRESS.matcher(estado.correo.trim()).matches() ->
+            !formatoCorreo.matches(estado.correo.trim()) ->
                 "El correo no tiene un formato válido."
             else -> ""
         }
@@ -67,7 +76,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             return null
         }
 
-        val cuenta = DemoDirectory.authenticate(estado.correo.trim(), estado.contrasena)
+        val cuenta = authRepository.autenticar(estado.correo.trim(), estado.contrasena)
         if (cuenta == null) {
             _uiState.value = estado.copy(
                 errorCorreo = "",

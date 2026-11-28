@@ -1,0 +1,53 @@
+package cl.smartvolt.asistencia.datos
+
+import cl.smartvolt.asistencia.modelo.Asistencia
+import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
+import retrofit2.HttpException
+
+// Implementación del repositorio sobre la API REST. Si la faena no existe el
+// backend responde 404 y aquí se traduce a null para que la pantalla use la
+// faena de ejemplo.
+class RepositorioRemoto(
+    private val api: ApiService
+) : Repositorio {
+
+    override suspend fun obtenerFaena(siteId: String): Faena? = try {
+        api.obtenerFaena(siteId)
+    } catch (error: HttpException) {
+        if (error.code() == 404) null else throw error
+    }
+
+    override suspend fun guardarFaena(faena: Faena): Faena =
+        api.guardarFaena(faena.siteId, faena)
+
+    override suspend fun listarAsistencias(
+        siteId: String?,
+        workerId: String?
+    ): List<Asistencia> = api.listarAsistencias(siteId, workerId)
+
+    override suspend fun guardarAsistencia(asistencia: Asistencia): Asistencia =
+        api.crearAsistencia(asistencia)
+
+    override suspend fun listarSolicitudes(
+        siteId: String?,
+        workerId: String?
+    ): List<SolicitudHoraExtra> = api.listarSolicitudes(siteId, workerId)
+
+    override suspend fun crearSolicitud(solicitud: SolicitudHoraExtra): SolicitudHoraExtra =
+        api.crearSolicitud(solicitud)
+
+    override suspend fun decidirSolicitud(
+        approvalId: String,
+        estado: String,
+        approverId: String,
+        nota: String?
+    ): SolicitudHoraExtra = api.actualizarSolicitud(
+        approvalId,
+        DecisionSolicitud(
+            status = estado,
+            approverId = approverId,
+            decisionNote = nota
+        )
+    )
+}

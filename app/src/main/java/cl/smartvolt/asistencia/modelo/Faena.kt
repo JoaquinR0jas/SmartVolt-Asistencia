@@ -1,11 +1,7 @@
 package cl.smartvolt.asistencia.modelo
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "faenas")
+// data class simple: la faena se guarda en el microservicio REST
 data class Faena(
-    @PrimaryKey
     val siteId: String,
     val name: String,
     val address: String,

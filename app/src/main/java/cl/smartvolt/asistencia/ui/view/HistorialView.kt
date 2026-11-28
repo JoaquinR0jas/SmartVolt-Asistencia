@@ -28,12 +28,15 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.ui.components.EmptyState
+import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.ui.components.StatusPill
@@ -68,8 +72,9 @@ private enum class FiltroHistorial(val etiqueta: String) {
 @Composable
 // Lista las marcas guardadas en el telefono
 fun HistorialView(viewModel: HistorialViewModel = viewModel()) {
-    val marcas by viewModel.marcas.collectAsState()
-    val encabezado by viewModel.encabezado.collectAsState()
+    val estado by viewModel.uiState.collectAsState()
+    val marcas = estado.marcas
+    val encabezado = estado.encabezado
     var filtro by rememberSaveable { mutableStateOf(FiltroHistorial.TODAS) }
 
     // el filtro es solo visual, no vuelve a consultar la base
@@ -88,8 +93,32 @@ fun HistorialView(viewModel: HistorialViewModel = viewModel()) {
         // ENCABEZADO
         SmartVoltTopBar(
             title = "Historial",
-            subtitle = encabezado
+            subtitle = encabezado,
+            trailing = {
+                IconButton(onClick = viewModel::cargar) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = "Actualizar historial"
+                    )
+                }
+            }
         )
+
+        // CARGA Y ERROR DE RED
+        if (estado.cargando) {
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        }
+        estado.error?.let { mensaje ->
+            Spacer(Modifier.height(10.dp))
+            MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
+        }
 
         Spacer(Modifier.height(14.dp))
         // TARJETA DE RESUMEN

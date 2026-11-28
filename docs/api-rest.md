@@ -142,6 +142,61 @@ Los errores devuelven un JSON simple:
 Códigos usados: 400 para datos inválidos, 404 para recurso inexistente, 409 para
 duplicados y 500 para fallos internos.
 
+## Consumo desde la app Android
+
+La app usa Retrofit 2.11 con Gson. La URL base está en `BuildConfig.API_BASE_URL` y se
+configura con la propiedad Gradle `smartvoltApiUrl`:
+
+```powershell
+# Por defecto en debug: http://10.0.2.2:8080/
+.\gradlew.bat assembleDebug
+
+# Teléfono físico en la misma red del PC
+.\gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.20:8080/
+
+# Release contra Render o Railway (HTTPS)
+.\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://mi-servicio.onrender.com/
+```
+
+El valor por defecto de release es `https://smartvolt-api.onrender.com/` y debe reemplazarse
+por la URL real. En debug se permite HTTP local mediante `app/src/debug/AndroidManifest.xml`;
+en release el manifiesto principal mantiene `usesCleartextTraffic=false`, por lo que se exige
+HTTPS (o la URL HTTPS que se pase).
+
+### Probar contra el backend local
+
+```powershell
+cd backend
+$env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
+.\gradlew.bat bootRun
+```
+
+En otra terminal, verificar la salud y sembrar los datos de demostración:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/health
+Invoke-RestMethod -Method Post http://localhost:8080/api/demo/seed
+```
+
+Luego instalar el APK debug en el emulador `smartvolt`:
+
+```powershell
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+La app abre en `http://10.0.2.2:8080/` y las pantallas muestran indicador de carga, error de
+red y botón de reintento si el backend no responde. Para un teléfono físico se reemplaza la
+URL con la IP del PC y ambos equipos deben estar en la misma red.
+
+### Probar contra la URL publicada
+
+```powershell
+.\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://mi-servicio.onrender.com/
+```
+
+El APK firmado queda en `app/build/outputs/apk/release/app-release.apk`. El release actual se
+copió a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk`.
+
 ## Base de datos
 
 SQLite, archivo `smartvolt.db`. En Docker queda en el volumen `/data`. Las tablas son:

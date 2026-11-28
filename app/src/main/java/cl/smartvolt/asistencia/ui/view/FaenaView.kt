@@ -15,11 +15,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.ui.components.MapaUbicacion
+import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.viewmodel.FaenaViewModel
 
@@ -65,7 +69,15 @@ fun FaenaView(
             SmartVoltTopBar(
                 title = "Faena",
                 subtitle = "Administración del lugar de marcación",
-                onBack = onVolver
+                onBack = onVolver,
+                trailing = {
+                    IconButton(onClick = viewModel::cargar) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Actualizar faena"
+                        )
+                    }
+                }
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -74,10 +86,21 @@ fun FaenaView(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            estado.error?.let { mensaje ->
+                Spacer(Modifier.height(12.dp))
+                MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
+            }
             Spacer(Modifier.height(16.dp))
 
             // CARGANDO
             if (estado.cargando) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

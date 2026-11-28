@@ -1,53 +1,85 @@
 package cl.smartvolt.asistencia.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.WorkerRole
 import cl.smartvolt.asistencia.util.Sesion
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-// Entrega las marcas segun el rol de la sesion
-class HistorialViewModel(application: Application) : AndroidViewModel(application) {
+// Datos de la pantalla de historial
+data class HistorialUiState(
+    val cargando: Boolean = true,
+    val marcas: List<Asistencia> = emptyList(),
+    val encabezado: String = "",
+    val error: String? = null
+)
 
-    private val dao = AppDatabase.obtener(application).asistenciaDao()
-    private val faenaDao = AppDatabase.obtener(application).faenaDao()
+// Entrega las marcas segun el rol de la sesion con una carga puntual
+class HistorialViewModel(
+    private val repositorio: Repositorio
+) : ViewModel() {
+
+    // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
+    constructor() : this(Contenedor.repositorio)
+
     private val cuenta = Sesion.cuenta
 
     // Identificadores de la sesion
     private val workerId = cuenta?.workerId ?: Asistencia.WORKER_ID
     private val siteId = cuenta?.siteId ?: Asistencia.SITE_ID
+    private val esTrabajador = cuenta?.role == WorkerRole.WORKER
+
+    private val _uiState = MutableStateFlow(
+        HistorialUiState(encabezado = encabezadoInicial())
+    )
+    val uiState: StateFlow<HistorialUiState> = _uiState.asStateFlow()
+
+    init {
+        cargar()
+    }
 
     // el trabajador ve solo sus marcas, el resto ve toda la faena
-    val marcas: StateFlow<List<Asistencia>> = if (cuenta?.role == WorkerRole.WORKER) {
-        dao.observarPorTrabajador(workerId)
-    } else {
-        dao.observarPorFaena(siteId)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
-    )
+    fun cargar() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                val marcas = if (esTrabajador) {
+                    repositorio.listarAsistencias(siteId = null, workerId = workerId)
+                } else {
+                    repositorio.listarAsistencias(siteId = siteId, workerId = null)
+                }
+                val encabezado = if (esTrabajador) {
+                    "Trabajador $workerId"
+                } else {
+                    val faena = repositorio.obtenerFaena(siteId)
+                    "${cuenta?.roleLabel ?: "Faena"} - ${faena?.name ?: siteId}"
+                }
+                _uiState.update {
+                    it.copy(cargando = false, marcas = marcas, encabezado = encabezado, error = null)
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = mensajeDeRed(error))
+                }
+            }
+        }
+    }
 
-    // Texto del encabezado segun el rol
-    val encabezado: StateFlow<String> = if (cuenta?.role == WorkerRole.WORKER) {
-        flowOf("Trabajador $workerId")
+    // Texto del encabezado mientras llega la respuesta
+    private fun encabezadoInicial(): String = if (esTrabajador) {
+        "Trabajador $workerId"
     } else {
-        faenaDao.observarActiva().map { faena ->
-            "${cuenta?.roleLabel ?: "Faena"} - ${faena?.name ?: siteId}"
-        }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = if (cuenta?.role == WorkerRole.WORKER) {
-            "Trabajador $workerId"
-        } else {
-            "${cuenta?.roleLabel ?: "Faena"} - $siteId"
-        }
-    )
+        "${cuenta?.roleLabel ?: "Faena"} - $siteId"
+    }
 }

@@ -27,10 +27,13 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.ui.components.EmptyState
+import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltMark
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
@@ -88,8 +92,32 @@ fun PanelView(
                 SmartVoltTopBar(
                     title = "Panel de faena",
                     subtitle = estado.faena.name,
-                    onBack = onVolver
+                    onBack = onVolver,
+                    trailing = {
+                        IconButton(onClick = viewModel::cargar) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Actualizar panel"
+                            )
+                        }
+                    }
                 )
+
+                // CARGA Y ERROR DE RED
+                if (estado.cargando) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+                estado.error?.let { mensaje ->
+                    Spacer(Modifier.height(10.dp))
+                    MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
+                }
 
                 Spacer(Modifier.height(16.dp))
                 // ESTADO OPERATIVO

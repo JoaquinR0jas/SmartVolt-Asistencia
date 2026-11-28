@@ -1,15 +1,12 @@
 package cl.smartvolt.asistencia.modelo
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
 // cada solicitud queda con su estado hasta que el admin la revise
-@Entity(tableName = "solicitudes_horas_extra")
+// data class simple: la persistencia ahora vive en el microservicio REST
 data class SolicitudHoraExtra(
-    @PrimaryKey
     val approvalId: String,
     val workerId: String,
     val siteId: String,

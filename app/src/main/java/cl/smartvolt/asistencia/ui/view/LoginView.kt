@@ -50,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -142,7 +143,9 @@ fun LoginView(
                             },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_correo")
                         )
                         Spacer(Modifier.height(12.dp))
                         // CONTRASENA
@@ -180,7 +183,9 @@ fun LoginView(
                                 PasswordVisualTransformation()
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_contrasena")
                         )
                     }
                 }
@@ -229,6 +234,7 @@ fun LoginView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
+                        .testTag("login_boton")
                 ) {
                     Icon(Icons.Outlined.Lock, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
