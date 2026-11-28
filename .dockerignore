@@ -1,0 +1,28 @@
+# Contexto de build: raiz del repositorio.
+# Se envia solo lo necesario para compilar el backend.
+.git
+.gitignore
+.idea
+.vscode
+app
+docs
+gradle
+gradlew
+gradlew.bat
+build.gradle.kts
+settings.gradle.kts
+gradle.properties
+README.md
+keystore.properties
+*.jks
+*.keystore
+
+backend/.gradle
+backend/build
+backend/data
+backend/*.db
+backend/*.db-journal
+backend/*.db-wal
+backend/*.db-shm
+backend/*.log
+backend/README.md

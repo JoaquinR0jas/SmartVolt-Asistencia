@@ -137,8 +137,24 @@ teléfono físico y una baliza autorizada, así que la matriz de pruebas de camp
 pendiente. La ubicación simulada se advierte, pero no bloquea el registro, y no hay cola de
 revisión.
 
-No existe sincronización con backend: todo queda en el teléfono. Retrofit, Hilt y un servicio
-REST pertenecen a una etapa posterior.
+El backend REST ya existe en `backend/`, pero la app Android todavía no lo consume: la
+migración de Room a Retrofit corresponde a la siguiente etapa.
+
+## Backend
+
+El microservicio está en `backend/`: Spring Boot 3.5.7, Java 17, JdbcTemplate y SQLite,
+dockerizado con un volumen persistente en `/data`. Expone la API descrita en
+[docs/api-rest.md](docs/api-rest.md) y se levanta con `docker compose up --build`.
+
+```powershell
+cd backend
+$env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
+.\gradlew.bat test
+.\gradlew.bat bootRun       # http://localhost:8080
+```
+
+Las instrucciones completas, variables de entorno y ejemplos curl están en
+[backend/README.md](backend/README.md).
 
 ## Documentación
 
@@ -150,3 +166,5 @@ REST pertenecen a una etapa posterior.
   estructura del PDF.
 - [docs/DISENO_VISUAL_SMARTVOLT.md](docs/DISENO_VISUAL_SMARTVOLT.md): paleta, tipografía y
   criterios visuales.
+- [docs/api-rest.md](docs/api-rest.md): contrato de endpoints y JSON del backend.
+- [backend/README.md](backend/README.md): comandos, Docker y despliegue del microservicio.

@@ -1,0 +1,23 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: smartvolt-api
+    ports:
+      - "8080:8080"
+    environment:
+      DB_PATH: /data/smartvolt.db
+      SEED_DEMO: "false"
+    volumes:
+      - smartvolt-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  smartvolt-data:
