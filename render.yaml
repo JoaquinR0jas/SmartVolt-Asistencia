@@ -1,8 +1,8 @@
 services:
   - type: web
-    name: smartvolt-api
+    name: smartvolt-api-joaquin
     runtime: docker
-    plan: starter
+    plan: free
     region: oregon
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
@@ -11,8 +11,8 @@ services:
       - key: DB_PATH
         value: /data/smartvolt.db
       - key: SEED_DEMO
-        value: "false"
-    disk:
-      name: smartvolt-data
-      mountPath: /data
-      sizeGB: 1
+        value: "true"
+      - key: JAVA_TOOL_OPTIONS
+        value: -Xms64m -Xmx256m
+    # El plan free no tiene disco persistente. La base se reinicia con cada
+    # despliegue o suspensión y SEED_DEMO vuelve a cargar los datos de ejemplo.
