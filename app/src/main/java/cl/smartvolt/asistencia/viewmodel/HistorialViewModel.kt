@@ -20,6 +20,7 @@ data class HistorialUiState(
     val cargando: Boolean = true,
     val marcas: List<Asistencia> = emptyList(),
     val encabezado: String = "",
+    val deCache: Boolean = false,
     val error: String? = null
 )
 
@@ -64,7 +65,13 @@ class HistorialViewModel(
                     "${usuario?.rol?.etiqueta ?: "Faena"} - ${faena?.name ?: siteId}"
                 }
                 _uiState.update {
-                    it.copy(cargando = false, marcas = marcas, encabezado = encabezado, error = null)
+                    it.copy(
+                        cargando = false,
+                        marcas = marcas,
+                        encabezado = encabezado,
+                        deCache = repositorio.leyoDeCache(),
+                        error = null
+                    )
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado

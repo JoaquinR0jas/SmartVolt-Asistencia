@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 data class UsuariosUiState(
     val usuarios: List<Usuario> = emptyList(),
     val cargando: Boolean = true,
+    val deCache: Boolean = false,
     val error: String? = null,
     val filtroRol: Rol? = null,
     val nombre: String = "",
@@ -67,7 +68,12 @@ class UsuariosViewModel(
             try {
                 val usuarios = repositorio.listarUsuarios()
                 _uiState.update {
-                    it.copy(cargando = false, usuarios = usuarios, error = null)
+                    it.copy(
+                        cargando = false,
+                        usuarios = usuarios,
+                        deCache = repositorio.leyoDeCache(),
+                        error = null
+                    )
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado

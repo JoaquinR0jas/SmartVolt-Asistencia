@@ -10,10 +10,14 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 // Crea el cliente Retrofit una sola vez por proceso. La URL base viene de
-// BuildConfig.API_BASE_URL, que se configura con la propiedad smartvoltApiUrl.
+// BuildConfig.API_BASE_URL, pero el interceptor ServidorInterceptor la reescribe
+// con la URL guardada por el usuario en la pantalla de login.
 object ApiCliente {
 
-    fun crear(baseUrl: String = BuildConfig.API_BASE_URL): ApiService {
+    fun crear(
+        baseUrl: String = BuildConfig.API_BASE_URL,
+        reescribirServidor: Boolean = true
+    ): ApiService {
         val registro = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BODY
@@ -36,13 +40,16 @@ object ApiCliente {
             cadena.proceed(peticion)
         }
 
-        val cliente = OkHttpClient.Builder()
-            .addInterceptor(autorizacion)
+        val constructor = OkHttpClient.Builder()
             .addInterceptor(registro)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
-            .build()
 
+        if (reescribirServidor) {
+            constructor.addInterceptor(ServidorInterceptor())
+        }
+
+        val cliente = constructor.addInterceptor(autorizacion).build()
         val url = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
 
         return Retrofit.Builder()

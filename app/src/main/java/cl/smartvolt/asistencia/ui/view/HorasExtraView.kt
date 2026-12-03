@@ -62,6 +62,7 @@ import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.EstadoSolicitud
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.EmptyState
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
@@ -101,6 +102,7 @@ fun HorasExtraView(
             onVolver = onVolver,
             cargando = estado.cargando,
             error = estado.error,
+            deCache = estado.deCache,
             onActualizar = viewModel::cargar
         )
     } else {
@@ -112,6 +114,7 @@ fun HorasExtraView(
             onVolver = onVolver,
             cargando = estado.cargando,
             error = estado.error,
+            deCache = estado.deCache,
             onActualizar = viewModel::cargar
         )
     }
@@ -130,6 +133,7 @@ private fun FormularioObrero(
     onVolver: () -> Unit,
     cargando: Boolean,
     error: String?,
+    deCache: Boolean,
     onActualizar: () -> Unit
 ) {
     val hoy = remember { LocalDate.now() }
@@ -187,6 +191,7 @@ private fun FormularioObrero(
                     Spacer(Modifier.height(10.dp))
                     MensajeError(mensaje = mensaje, onReintentar = onActualizar)
                 }
+                AvisoCache(visible = deCache)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Completa los datos. El administrador revisará tu solicitud.",
@@ -355,6 +360,7 @@ private fun AdministrarSolicitudes(
     onVolver: () -> Unit,
     cargando: Boolean,
     error: String?,
+    deCache: Boolean,
     onActualizar: () -> Unit
 ) {
     var rechazoDe by remember { mutableStateOf<SolicitudHoraExtra?>(null) }
@@ -399,6 +405,7 @@ private fun AdministrarSolicitudes(
                     Spacer(Modifier.height(10.dp))
                     MensajeError(mensaje = mensaje, onReintentar = onActualizar)
                 }
+                AvisoCache(visible = deCache)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

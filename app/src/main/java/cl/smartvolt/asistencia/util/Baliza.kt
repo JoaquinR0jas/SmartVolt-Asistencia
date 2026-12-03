@@ -138,9 +138,13 @@ class Baliza(private val context: Context) {
     }
 
     // Reconoce iBeacon, Eddystone o la baliza del laboratorio
-    private fun interpretar(result: ScanResult): BalizaEncontrada? {
+    private fun interpretar(result: ScanResult): BalizaEncontrada? =
+        interpretarRegistro(result.scanRecord)
+
+    // Separa la interpretación del anuncio para poder probarla sin Bluetooth.
+    internal fun interpretarRegistro(record: android.bluetooth.le.ScanRecord?): BalizaEncontrada? {
         // acá se decide si el anuncio es de una baliza conocida o de cualquier cosa
-        val record = result.scanRecord ?: return null
+        if (record == null) return null
 
         val apple = record.manufacturerSpecificData?.get(IBEACON_COMPANY_ID)
         if (apple != null && apple.size >= 23 &&
@@ -193,7 +197,7 @@ class Baliza(private val context: Context) {
             PackageManager.PERMISSION_GRANTED
     }
 
-    private data class BalizaEncontrada(
+    internal data class BalizaEncontrada(
         val formato: String,
         val id: String,
         val major: Int?,

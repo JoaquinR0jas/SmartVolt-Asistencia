@@ -44,6 +44,7 @@ private const val RUTA_REPORTE = "reporte"
 private const val RUTA_HORAS_EXTRA = "horas_extra"
 private const val RUTA_USUARIOS = "usuarios"
 private const val RUTA_CUADRILLA = "cuadrilla"
+private const val RUTA_PERFIL = "perfil"
 
 // Una pestaña de la barra inferior
 private data class Pestana(val ruta: String, val etiqueta: String, val icono: ImageVector)
@@ -136,25 +137,49 @@ fun MainContainerView(
                     },
                     onAbrirUsuarios = { nav.navigate(RUTA_USUARIOS) { launchSingleTop = true } },
                     onAbrirCuadrilla = { nav.navigate(RUTA_CUADRILLA) { launchSingleTop = true } },
+                    onAbrirPerfil = { nav.navigate(RUTA_PERFIL) { launchSingleTop = true } },
                     onCerrarSesion = onCerrarSesion
                 )
             }
 
+            // panel operativo: admin, supervisor y capataz
             composable(RUTA_PANEL) {
-                PanelView(onVolver = { nav.popBackStack() })
+                if (usuario.rol == Rol.ADMIN || usuario.rol == Rol.SUPERVISOR ||
+                    usuario.rol == Rol.CAPATAZ
+                ) {
+                    PanelView(onVolver = { nav.popBackStack() })
+                } else {
+                    AccesoDenegado(
+                        titulo = "Panel de faena",
+                        detalle = "Esta sección está disponible para administradores, " +
+                            "supervisores y capataces.",
+                        onVolver = { nav.popBackStack() }
+                    )
+                }
             }
 
-            // solo el admin administra usuarios
+            // usuarios: el admin los administra y el supervisor los revisa
             composable(RUTA_USUARIOS) {
-                if (usuario.rol != Rol.ADMIN) {
+                if (usuario.rol != Rol.ADMIN && usuario.rol != Rol.SUPERVISOR) {
                     AccesoDenegado(
                         titulo = "Usuarios",
-                        detalle = "Solo el administrador puede crear y desactivar usuarios.",
+                        detalle = "Solo el administrador y el supervisor pueden ver los usuarios.",
                         onVolver = { nav.popBackStack() }
                     )
                 } else {
-                    UsuariosView(onVolver = { nav.popBackStack() })
+                    UsuariosView(
+                        onVolver = { nav.popBackStack() },
+                        soloLectura = usuario.rol == Rol.SUPERVISOR
+                    )
                 }
+            }
+
+            // perfil propio para todos los roles
+            composable(RUTA_PERFIL) {
+                PerfilView(
+                    usuario = usuario,
+                    onVolver = { nav.popBackStack() }
+                )
             }
 
             // solo el capataz ve su propia cuadrilla
@@ -173,7 +198,7 @@ fun MainContainerView(
                 }
             }
 
-            // el admin es el único que puede entrar a faena y al reporte
+            // el admin es el único que puede cambiar la faena
             composable(RUTA_FAENA) {
                 if (usuario.rol != Rol.ADMIN) {
                     AccesoDenegado(
@@ -190,10 +215,10 @@ fun MainContainerView(
             }
 
             composable(RUTA_REPORTE) {
-                if (usuario.rol != Rol.ADMIN) {
+                if (usuario.rol != Rol.ADMIN && usuario.rol != Rol.SUPERVISOR) {
                     AccesoDenegado(
                         titulo = "Registro del mes",
-                        detalle = "Solo el administrador puede ver el registro del mes.",
+                        detalle = "Solo el administrador y el supervisor pueden ver el registro.",
                         onVolver = { nav.popBackStack() }
                     )
                 } else {

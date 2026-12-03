@@ -48,6 +48,7 @@ import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.ReportDay
 import cl.smartvolt.asistencia.modelo.ReportWorker
 import cl.smartvolt.asistencia.modelo.formatDuration
+import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.util.Fechas
@@ -156,6 +157,7 @@ fun ReporteView(
                 Spacer(Modifier.height(12.dp))
                 MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
             }
+            AvisoCache(visible = estado.deCache)
 
             Spacer(Modifier.height(16.dp))
             val reporte = estado.reporte

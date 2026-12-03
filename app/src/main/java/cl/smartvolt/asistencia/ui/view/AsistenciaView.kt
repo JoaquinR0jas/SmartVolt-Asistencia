@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MapaUbicacion
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.ResourceStatusCard
@@ -158,6 +159,7 @@ fun AsistenciaView(
                     Spacer(Modifier.height(10.dp))
                     MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
                 }
+                AvisoCache(visible = estado.deCache)
 
                 Spacer(Modifier.height(16.dp))
                 // RESUMEN DE PRESENCIA

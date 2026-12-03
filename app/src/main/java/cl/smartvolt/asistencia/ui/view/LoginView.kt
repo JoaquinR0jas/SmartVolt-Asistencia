@@ -25,20 +25,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -47,17 +55,24 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.smartvolt.asistencia.datos.ApiCliente
+import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.ui.components.SmartVoltMark
+import cl.smartvolt.asistencia.util.Servidor
 import cl.smartvolt.asistencia.viewmodel.LoginViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 // Pantalla de acceso: correo, clave, mensaje de error y botón.
 fun LoginView(
     onSesionIniciada: () -> Unit,
+    onCrearCuenta: () -> Unit = {},
+    onRecuperar: () -> Unit = {},
     loginViewModel: LoginViewModel = viewModel()
 ) {
     // Estado del formulario
     val estado by loginViewModel.uiState.collectAsState()
+    var mostrarServidor by remember { mutableStateOf(false) }
 
     // La navegación avanza cuando el backend confirma las credenciales.
     LaunchedEffect(estado.sesionIniciada) {
@@ -212,8 +227,125 @@ fun LoginView(
                         Text("Iniciar sesión", style = MaterialTheme.typography.titleMedium)
                     }
                 }
+
+                // ENLACES DE REGISTRO Y RECUPERACIÓN
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+                ) {
+                    TextButton(
+                        onClick = onCrearCuenta,
+                        modifier = Modifier.testTag("login_crear_cuenta")
+                    ) {
+                        Text("Crear cuenta")
+                    }
+                    TextButton(
+                        onClick = onRecuperar,
+                        modifier = Modifier.testTag("login_recuperar")
+                    ) {
+                        Text("Olvidé mi contraseña")
+                    }
+                }
+
+                // SERVIDOR CONFIGURABLE
+                TextButton(onClick = { mostrarServidor = true }) {
+                    Icon(Icons.Outlined.Dns, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Servidor: ${Servidor.baseUrl()}")
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
+
+    if (mostrarServidor) {
+        DialogoServidor(onCerrar = { mostrarServidor = false })
+    }
+}
+
+@Composable
+// Diálogo para editar, probar y guardar la URL del backend SmartVolt.
+private fun DialogoServidor(onCerrar: () -> Unit) {
+    var url by remember { mutableStateOf(Servidor.baseUrl()) }
+    var probando by remember { mutableStateOf(false) }
+    var resultado by remember { mutableStateOf("") }
+    var esError by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        title = { Text("Servidor SmartVolt") },
+        text = {
+            Column {
+                Text(
+                    text = "Usa 10.0.2.2:8080 en el emulador, la IP del PC en un " +
+                        "teléfono o la URL de Render.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        resultado = ""
+                    },
+                    label = { Text("URL base") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (resultado.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = resultado,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (esError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.secondary
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val guardada = Servidor.guardar(url)
+                    url = guardada
+                    onCerrar()
+                }
+            ) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            Row {
+                OutlinedButton(
+                    onClick = {
+                        if (probando) return@OutlinedButton
+                        probando = true
+                        resultado = ""
+                        alcance.launch {
+                            try {
+                                val salud = ApiCliente.crear(url, reescribirServidor = false).salud()
+                                resultado = "Conexión OK (${salud.status})."
+                                esError = false
+                            } catch (error: Exception) {
+                                resultado = mensajeDeRed(error)
+                                esError = true
+                            } finally {
+                                probando = false
+                            }
+                        }
+                    },
+                    enabled = !probando
+                ) {
+                    Text(if (probando) "Probando..." else "Probar")
+                }
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = onCerrar) { Text("Cancelar") }
+            }
+        }
+    )
 }

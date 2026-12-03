@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
@@ -56,6 +57,7 @@ fun GestionView(
     onAbrirHorasExtra: () -> Unit,
     onAbrirUsuarios: () -> Unit,
     onAbrirCuadrilla: () -> Unit,
+    onAbrirPerfil: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -106,12 +108,34 @@ fun GestionView(
                         )
                     }
 
+                    // SUPERVISOR: revisa el panel y los usuarios, sin editar
+                    Rol.SUPERVISOR -> {
+                        TarjetaAccion(
+                            icon = Icons.Outlined.Groups,
+                            titulo = "Panel de faena",
+                            detalle = "Presentes, salidas y marcas del día.",
+                            onClick = onAbrirPanel
+                        )
+                        TarjetaAccion(
+                            icon = Icons.Outlined.Description,
+                            titulo = "Registro del mes",
+                            detalle = "Horas, CSV y PDF en modo lectura.",
+                            onClick = onAbrirReporte
+                        )
+                        TarjetaAccion(
+                            icon = Icons.Outlined.Person,
+                            titulo = "Usuarios",
+                            detalle = "Consulta la lista, sin crear ni desactivar.",
+                            onClick = onAbrirUsuarios
+                        )
+                    }
+
                     // ADMINISTRADOR
                     Rol.ADMIN -> {
                         TarjetaAccion(
                             icon = Icons.Outlined.Person,
                             titulo = "Usuarios",
-                            detalle = "Crea obreros y capataces, o desactiva cuentas.",
+                            detalle = "Crea obreros, capataces o supervisores, y desactiva cuentas.",
                             onClick = onAbrirUsuarios
                         )
                         TarjetaAccion(
@@ -140,6 +164,14 @@ fun GestionView(
                         )
                     }
                 }
+
+                // PERFIL DISPONIBLE PARA TODOS LOS ROLES
+                TarjetaAccion(
+                    icon = Icons.Outlined.AccountCircle,
+                    titulo = "Mi perfil",
+                    detalle = "Actualiza tu nombre, correo y contraseña.",
+                    onClick = onAbrirPerfil
+                )
 
                 Spacer(Modifier.height(16.dp))
                 Card(

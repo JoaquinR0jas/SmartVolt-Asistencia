@@ -45,6 +45,7 @@ data class AsistenciaUiState(
     val jornada: Jornada = Jornada(),
     val ultimaMarca: Asistencia? = null,
     val cargando: Boolean = true,
+    val deCache: Boolean = false,
     val error: String? = null
 ) {
     val dentroDeFaena: Boolean
@@ -105,15 +106,14 @@ data class AsistenciaUiState(
 // Controla permisos, ubicacion, baliza y registro de marcas
 class AsistenciaViewModel(
     application: Application,
-    private val repositorio: Repositorio
+    private val repositorio: Repositorio,
+    private val ubicacion: Ubicacion = Ubicacion(application),
+    private val baliza: Baliza = Baliza(application),
+    private val notificacion: Notificacion = Notificacion(application)
 ) : AndroidViewModel(application) {
 
     // Constructor que usa viewModel() en Compose.
     constructor(application: Application) : this(application, Contenedor.repositorio)
-
-    private val ubicacion = Ubicacion(application)
-    private val baliza = Baliza(application)
-    private val notificacion = Notificacion(application)
 
     private val workerId = Sesion.usuario?.id ?: Asistencia.WORKER_ID
     private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
@@ -141,6 +141,7 @@ class AsistenciaViewModel(
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
                         jornada = Fechas.estadoJornada(marcas),
+                        deCache = repositorio.leyoDeCache(),
                         error = null
                     )
                 }
