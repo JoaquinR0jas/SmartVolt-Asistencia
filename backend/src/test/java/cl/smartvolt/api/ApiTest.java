@@ -12,6 +12,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,9 @@ class ApiTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ObjectMapper json;
 
     @BeforeEach
     void limpiarBase() {
@@ -78,7 +83,10 @@ class ApiTest {
 
     @Test
     void faenaPutGuardaEIncrementaVersion() throws Exception {
+        String token = tokenAdmin();
+
         mockMvc.perform(put("/api/faenas/FAENA-DEMO-01")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -104,6 +112,7 @@ class ApiTest {
 
         // Una version menor no debe hacer retroceder el perimetro.
         mockMvc.perform(put("/api/faenas/FAENA-DEMO-01")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -282,6 +291,19 @@ class ApiTest {
                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("La solicitud no existe"));
+    }
+
+    private String tokenAdmin() throws Exception {
+        String cuerpo = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo": "joaq.rojasl@duocuc.cl", "clave": "admin1234"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return json.readTree(cuerpo).get("token").asText();
     }
 
     private static Path crearBaseTemporal() {

@@ -142,7 +142,7 @@ El contenedor usa `eclipse-temurin:17-jdk-alpine` para compilar y
 | GET | `/api/health` | `{"status":"ok"}` |
 | GET | `/api/health/db` | Ruta SQLite, si existe `usuarios` y su conteo (sin claves) |
 | GET | `/api/faenas/{siteId}` | Faena o 404 |
-| PUT | `/api/faenas/{siteId}` | Crea o reemplaza la faena |
+| PUT | `/api/faenas/{siteId}` | Crea o reemplaza la faena (solo ADMIN, Bearer) |
 | GET | `/api/asistencias?siteId=&workerId=` | Marcas, mas recientes primero |
 | POST | `/api/asistencias` | Crea una marca; id repetido da 409 |
 | GET | `/api/solicitudes?siteId=&workerId=` | Solicitudes, mas recientes primero |
@@ -169,7 +169,9 @@ curl http://localhost:8080/api/health
 
 curl http://localhost:8080/api/faenas/FAENA-DEMO-01
 
+# Requiere el token de un ADMIN
 curl -X PUT http://localhost:8080/api/faenas/FAENA-DEMO-01 \
+  -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "siteId": "FAENA-DEMO-01",

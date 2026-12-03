@@ -5,18 +5,24 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import cl.smartvolt.api.seguridad.AutenticacionInterceptor;
+import cl.smartvolt.api.seguridad.AutorizacionFaenaInterceptor;
 
 /**
- * Registra el interceptor de sesion solo donde se necesita. Las rutas de salud,
- * faenas, asistencias y solicitudes siguen abiertas.
+ * Registra los interceptores de sesion donde se necesitan. Salud, asistencias y
+ * solicitudes siguen abiertas; la lectura de faenas tambien, pero su PUT exige
+ * ADMIN.
  */
 @Configuration
 public class ConfiguracionWeb implements WebMvcConfigurer {
 
     private final AutenticacionInterceptor interceptor;
+    private final AutorizacionFaenaInterceptor faena;
 
-    public ConfiguracionWeb(AutenticacionInterceptor interceptor) {
+    public ConfiguracionWeb(
+            AutenticacionInterceptor interceptor,
+            AutorizacionFaenaInterceptor faena) {
         this.interceptor = interceptor;
+        this.faena = faena;
     }
 
     @Override
@@ -29,5 +35,7 @@ public class ConfiguracionWeb implements WebMvcConfigurer {
                         "/api/auth/logout",
                         "/api/auth/perfil"
                 );
+        registro.addInterceptor(faena)
+                .addPathPatterns("/api/faenas/*");
     }
 }

@@ -17,7 +17,8 @@ en el teléfono.
 
 El registro público siempre crea un `OBRERO`. El panel y el reporte son pantallas de la app;
 el backend solo aporta los datos de usuarios y cuadrillas que esas pantallas necesitan.
-Editar la faena (`PUT /api/faenas/{siteId}`) sigue restringido al `ADMIN` en la app.
+Editar la faena (`PUT /api/faenas/{siteId}`) exige `Bearer` de `ADMIN`; el `SUPERVISOR`
+puede leerla pero no cambiarla.
 
 ## Direcciones
 
@@ -70,11 +71,11 @@ Devuelve la faena o 404 si no existe.
 }
 ```
 
-`PUT /api/faenas/{siteId}`
+`PUT /api/faenas/{siteId}` con `Authorization: Bearer <token>` (solo ADMIN)
 
 Guarda o reemplaza la faena. El cuerpo tiene los mismos campos. Devuelve la faena
 guardada. Si ya existía, el backend conserva o incrementa `perimeterVersion` según
-lo que venga en el cuerpo.
+lo que venga en el cuerpo. Sin token responde 401 y con un rol distinto de ADMIN, 403.
 
 ### Asistencias
 

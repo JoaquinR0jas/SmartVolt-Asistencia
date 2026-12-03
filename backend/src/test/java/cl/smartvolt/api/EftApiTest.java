@@ -379,6 +379,64 @@ class EftApiTest {
     }
 
     @Test
+    void soloAdminPuedeEditarLaFaena() throws Exception {
+        String cuerpo = """
+                {
+                  "siteId": "FAENA-DEMO-01",
+                  "name": "Faena Editada por Admin",
+                  "address": "Camino a Farellones km 12, Lo Barnechea",
+                  "latitude": -33.35,
+                  "longitude": -70.52,
+                  "radiusMeters": 350,
+                  "perimeterVersion": 2,
+                  "active": true
+                }
+                """;
+
+        mockMvc.perform(put("/api/faenas/FAENA-DEMO-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isUnauthorized());
+
+        String tokenObrero = registrar("faena.obrero@smartvolt.cl", "clave123");
+        mockMvc.perform(put("/api/faenas/FAENA-DEMO-01")
+                        .header("Authorization", "Bearer " + tokenObrero)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isForbidden());
+
+        String tokenAdmin = tokenAdmin();
+        mockMvc.perform(post("/api/usuarios")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "Supervisor Faena",
+                                  "correo": "faena.supervisor@smartvolt.cl",
+                                  "clave": "super123",
+                                  "rol": "SUPERVISOR",
+                                  "capatazId": null
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(put("/api/faenas/FAENA-DEMO-01")
+                        .header("Authorization", "Bearer " + token(
+                                "faena.supervisor@smartvolt.cl", "super123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/faenas/FAENA-DEMO-01")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Faena Editada por Admin"))
+                .andExpect(jsonPath("$.radiusMeters").value(350));
+    }
+
+    @Test
     void healthDbDevuelveRutaTablaYConteoSinClaves() throws Exception {
         mockMvc.perform(get("/api/health/db"))
                 .andExpect(status().isOk())
