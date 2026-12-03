@@ -6,7 +6,6 @@ import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
-import cl.smartvolt.asistencia.modelo.DemoDirectory
 import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.MonthlyReportCalculator
 import cl.smartvolt.asistencia.modelo.faenaPorDefecto
@@ -36,7 +35,7 @@ class ReporteViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio)
 
-    private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
+    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
 
     private val _uiState = MutableStateFlow(ReporteUiState())
     val uiState: StateFlow<ReporteUiState> = _uiState.asStateFlow()
@@ -68,14 +67,15 @@ class ReporteViewModel(
                 val asistencias = repositorio.listarAsistencias(siteId = siteId, workerId = null)
                 val solicitudes = repositorio.listarSolicitudes(siteId = siteId, workerId = null)
                 val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                val usuarios = runCatching { repositorio.listarUsuarios() }
+                    .getOrDefault(emptyList())
+                val nombres = usuarios.associate { it.id to it.nombre }
 
                 val reporte = MonthlyReportCalculator.build(
                     events = asistencias,
                     approvals = solicitudes,
                     month = mes,
-                    nameOf = { workerId ->
-                        DemoDirectory.byWorkerId(workerId)?.displayName ?: workerId
-                    }
+                    nameOf = { workerId -> nombres[workerId] ?: workerId }
                 )
 
                 if (_uiState.value.mes == mes) {

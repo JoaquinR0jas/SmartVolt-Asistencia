@@ -33,6 +33,7 @@ class ReporteViewModelTest {
     private fun prepararRepositorio() {
         coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
         coEvery { repositorio.listarSolicitudes(any(), any()) } returns emptyList()
+        coEvery { repositorio.listarUsuarios(any(), any()) } returns emptyList()
         coEvery { repositorio.obtenerFaena(any()) } returns faena
     }
 

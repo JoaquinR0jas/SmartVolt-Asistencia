@@ -2,7 +2,9 @@ package cl.smartvolt.asistencia.datos
 
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
+import cl.smartvolt.asistencia.modelo.Usuario
 
 // Contrato de datos de la app. Los ViewModels dependen de esta interfaz y no de
 // Retrofit, así las pruebas pueden inyectar un mock con MockK.
@@ -26,4 +28,14 @@ interface Repositorio {
         approverId: String,
         nota: String?
     ): SolicitudHoraExtra
+
+    suspend fun listarUsuarios(rol: Rol? = null, capatazId: String? = null): List<Usuario>
+
+    suspend fun listarCuadrilla(capatazId: String): List<Usuario>
+
+    suspend fun crearUsuario(usuario: NuevoUsuario): Usuario
+
+    suspend fun actualizarUsuario(id: String, cambios: ActualizarUsuario): Usuario
+
+    suspend fun desactivarUsuario(id: String)
 }

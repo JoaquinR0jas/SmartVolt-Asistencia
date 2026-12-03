@@ -1,7 +1,9 @@
 package cl.smartvolt.asistencia.datos
 
 import cl.smartvolt.asistencia.BuildConfig
+import cl.smartvolt.asistencia.util.Sesion
 import java.util.concurrent.TimeUnit
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -18,9 +20,24 @@ object ApiCliente {
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
+            redactHeader("Authorization")
+        }
+
+        // Agrega el token de la sesión a cada petición autenticada.
+        val autorizacion = Interceptor { cadena ->
+            val token = Sesion.token
+            val peticion = if (token.isNullOrBlank()) {
+                cadena.request()
+            } else {
+                cadena.request().newBuilder()
+                    .header("Authorization", "Bearer $token")
+                    .build()
+            }
+            cadena.proceed(peticion)
         }
 
         val cliente = OkHttpClient.Builder()
+            .addInterceptor(autorizacion)
             .addInterceptor(registro)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)

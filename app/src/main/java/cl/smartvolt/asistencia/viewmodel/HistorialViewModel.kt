@@ -6,7 +6,7 @@ import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +23,7 @@ data class HistorialUiState(
     val error: String? = null
 )
 
-// Entrega las marcas segun el rol de la sesion con una carga puntual
+// Entrega las marcas según el rol de la sesión con una carga puntual
 class HistorialViewModel(
     private val repositorio: Repositorio
 ) : ViewModel() {
@@ -31,12 +31,12 @@ class HistorialViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio)
 
-    private val cuenta = Sesion.cuenta
+    private val usuario = Sesion.usuario
 
-    // Identificadores de la sesion
-    private val workerId = cuenta?.workerId ?: Asistencia.WORKER_ID
-    private val siteId = cuenta?.siteId ?: Asistencia.SITE_ID
-    private val esTrabajador = cuenta?.role == WorkerRole.WORKER
+    // Identificadores de la sesión
+    private val workerId = usuario?.id ?: Asistencia.WORKER_ID
+    private val siteId = usuario?.faenaId ?: Asistencia.SITE_ID
+    private val esTrabajador = usuario?.rol == Rol.OBRERO
 
     private val _uiState = MutableStateFlow(
         HistorialUiState(encabezado = encabezadoInicial())
@@ -58,10 +58,10 @@ class HistorialViewModel(
                     repositorio.listarAsistencias(siteId = siteId, workerId = null)
                 }
                 val encabezado = if (esTrabajador) {
-                    "Trabajador $workerId"
+                    "Trabajador ${usuario?.nombre ?: workerId}"
                 } else {
                     val faena = repositorio.obtenerFaena(siteId)
-                    "${cuenta?.roleLabel ?: "Faena"} - ${faena?.name ?: siteId}"
+                    "${usuario?.rol?.etiqueta ?: "Faena"} - ${faena?.name ?: siteId}"
                 }
                 _uiState.update {
                     it.copy(cargando = false, marcas = marcas, encabezado = encabezado, error = null)
@@ -78,8 +78,8 @@ class HistorialViewModel(
 
     // Texto del encabezado mientras llega la respuesta
     private fun encabezadoInicial(): String = if (esTrabajador) {
-        "Trabajador $workerId"
+        "Trabajador ${usuario?.nombre ?: workerId}"
     } else {
-        "${cuenta?.roleLabel ?: "Faena"} - $siteId"
+        "${usuario?.rol?.etiqueta ?: "Faena"} - $siteId"
     }
 }

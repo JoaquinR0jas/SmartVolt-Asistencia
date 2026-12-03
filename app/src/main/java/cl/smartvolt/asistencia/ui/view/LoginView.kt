@@ -6,10 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,27 +22,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,21 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.DemoDirectory
-import cl.smartvolt.asistencia.modelo.WorkerRole
-import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltMark
-import cl.smartvolt.asistencia.util.Sesion
 import cl.smartvolt.asistencia.viewmodel.LoginViewModel
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-// Pantalla para entrar con correo y contrasena
+// Pantalla de acceso: correo, clave, mensaje de error y botón.
 fun LoginView(
     onSesionIniciada: () -> Unit,
     loginViewModel: LoginViewModel = viewModel()
@@ -75,10 +59,9 @@ fun LoginView(
     // Estado del formulario
     val estado by loginViewModel.uiState.collectAsState()
 
-    // Guarda la sesion y avisa a la navegacion
-    fun entrar(cuenta: DemoAccount) {
-        Sesion.cuenta = cuenta
-        onSesionIniciada()
+    // La navegación avanza cuando el backend confirma las credenciales.
+    LaunchedEffect(estado.sesionIniciada) {
+        if (estado.sesionIniciada) onSesionIniciada()
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -148,7 +131,7 @@ fun LoginView(
                                 .testTag("login_correo")
                         )
                         Spacer(Modifier.height(12.dp))
-                        // CONTRASENA
+                        // CONTRASEÑA
                         OutlinedTextField(
                             value = estado.contrasena,
                             onValueChange = loginViewModel::actualizarContrasena,
@@ -156,32 +139,12 @@ fun LoginView(
                             leadingIcon = {
                                 Icon(Icons.Outlined.Lock, contentDescription = null)
                             },
-                            trailingIcon = {
-                                IconButton(onClick = loginViewModel::cambiarClaveVisible) {
-                                    Icon(
-                                        imageVector = if (estado.mostrarClave) {
-                                            Icons.Outlined.VisibilityOff
-                                        } else {
-                                            Icons.Outlined.Visibility
-                                        },
-                                        contentDescription = if (estado.mostrarClave) {
-                                            "Ocultar contraseña"
-                                        } else {
-                                            "Mostrar contraseña"
-                                        }
-                                    )
-                                }
-                            },
                             isError = estado.errorContrasena.isNotEmpty(),
                             supportingText = {
                                 if (estado.errorContrasena.isNotEmpty()) Text(estado.errorContrasena)
                             },
                             singleLine = true,
-                            visualTransformation = if (estado.mostrarClave) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
+                            visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -190,7 +153,7 @@ fun LoginView(
                     }
                 }
 
-                // MENSAJE DE ESTADO
+                // MENSAJE DE ERROR O BIENVENIDA
                 AnimatedVisibility(
                     visible = estado.mensaje.isNotEmpty(),
                     enter = fadeIn() + expandVertically(),
@@ -226,85 +189,27 @@ fun LoginView(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                // BOTON DE INGRESO
+                // BOTÓN DE INGRESO
                 Button(
-                    onClick = {
-                        loginViewModel.ingresar()?.let { entrar(it) }
-                    },
+                    onClick = { loginViewModel.ingresar() },
+                    enabled = !estado.cargando,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
                         .testTag("login_boton")
                 ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Iniciar sesión", style = MaterialTheme.typography.titleMedium)
-                }
-
-                Spacer(Modifier.height(20.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    HorizontalDivider(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "acceso rápido por rol",
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    HorizontalDivider(modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(12.dp))
-                // BOTONES DE CUENTAS DEMO
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DemoDirectory.accounts.forEach { cuenta ->
-                        FilterChip(
-                            selected = estado.correo == cuenta.email,
-                            onClick = {
-                                entrar(loginViewModel.accesoDemo(cuenta))
-                            },
-                            label = { Text(cuenta.roleLabel) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = when (cuenta.role) {
-                                        WorkerRole.WORKER -> Icons.Outlined.Person
-                                        WorkerRole.SUPERVISOR -> Icons.Outlined.Badge
-                                        else -> Icons.Outlined.Lock
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
+                    if (estado.cargando) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-                // CREDENCIALES DE LA DEMO
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        SectionLabel(text = "Credenciales de la demo")
-                        Spacer(Modifier.height(6.dp))
-                        DemoDirectory.accounts.forEach { cuenta ->
-                            Text(
-                                text = "${cuenta.roleLabel}: ${cuenta.email} - ${cuenta.password}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text("Ingresando...", style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Icon(Icons.Outlined.Lock, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Iniciar sesión", style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 Spacer(Modifier.height(24.dp))

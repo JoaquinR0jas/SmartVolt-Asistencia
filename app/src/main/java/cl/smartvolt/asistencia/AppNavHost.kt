@@ -2,13 +2,17 @@ package cl.smartvolt.asistencia
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.ui.view.LoginView
 import cl.smartvolt.asistencia.ui.view.MainContainerView
 import cl.smartvolt.asistencia.ui.view.SplashView
 import cl.smartvolt.asistencia.util.Sesion
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Nombres de las tres pantallas principales
 private const val RUTA_SPLASH = "splash"
@@ -19,6 +23,7 @@ private const val RUTA_PRINCIPAL = "principal"
 // Controla el paso de splash a login y luego a la app
 fun AppNavHost() {
     val nav = rememberNavController()
+    val alcance = rememberCoroutineScope()
 
     // son tres pantallas nomás: splash, login y el contenedor con las pestañas
     NavHost(navController = nav, startDestination = RUTA_SPLASH) {
@@ -46,11 +51,11 @@ fun AppNavHost() {
             )
         }
 
-        // CONTENEDOR CON PESTANAS
+        // CONTENEDOR CON PESTAÑAS
         composable(RUTA_PRINCIPAL) {
             // si no hay sesión guardada lo devolvemos al login
-            val cuenta = Sesion.cuenta
-            if (cuenta == null) {
+            val usuario = Sesion.usuario
+            if (usuario == null) {
                 LaunchedEffect(Unit) {
                     nav.navigate(RUTA_LOGIN) {
                         popUpTo(RUTA_PRINCIPAL) { inclusive = true }
@@ -58,13 +63,18 @@ fun AppNavHost() {
                 }
             } else {
                 MainContainerView(
-                    cuenta = cuenta,
+                    usuario = usuario,
                     onCerrarSesion = {
-                        // al cerrar sesión limpiamos la cuenta y volvemos al login
-                        Sesion.cuenta = null
-                        nav.navigate(RUTA_LOGIN) {
-                            popUpTo(RUTA_PRINCIPAL) { inclusive = true }
-                            launchSingleTop = true
+                        // avisa al backend y limpia token y usuario aunque la red falle
+                        alcance.launch {
+                            withTimeoutOrNull(5_000) {
+                                runCatching { Contenedor.auth.logout() }
+                            }
+                            Sesion.cerrar()
+                            nav.navigate(RUTA_LOGIN) {
+                                popUpTo(RUTA_PRINCIPAL) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
                     }
                 )

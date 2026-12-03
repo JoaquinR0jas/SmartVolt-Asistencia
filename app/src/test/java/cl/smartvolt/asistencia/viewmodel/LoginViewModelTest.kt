@@ -2,19 +2,31 @@ package cl.smartvolt.asistencia.viewmodel
 
 import cl.smartvolt.asistencia.MainDispatcherRule
 import cl.smartvolt.asistencia.datos.AuthRepository
-import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.WorkerRole
-import io.mockk.every
+import cl.smartvolt.asistencia.datos.LoginResponse
+import cl.smartvolt.asistencia.modelo.Rol
+import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.util.Sesion
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
-// Pruebas del login local con el repositorio de autenticación mockeado.
+// Pruebas del login remoto con el repositorio de autenticación mockeado.
+@OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
 
     @get:Rule
@@ -23,78 +35,91 @@ class LoginViewModelTest {
     private val auth = mockk<AuthRepository>()
     private val viewModel = LoginViewModel(auth)
 
-    private val cuentaDemo = DemoAccount(
-        email = "obrero@smartvolt.cl",
-        password = "demo1234",
-        displayName = "Camila Rojas",
-        workerId = "OP-001",
-        role = WorkerRole.WORKER,
-        roleLabel = "Obrero",
-        siteId = "FAENA-DEMO-01",
-        siteName = "Faena Andes - Frente Norte",
-        position = "Operadora de maquinaria",
-        shiftLabel = "Turno 08:00 a 17:00"
+    private val administrador = Usuario(
+        id = "ADM-001",
+        nombre = "Joaquin Rojas",
+        correo = "joaq.rojasl@duocuc.cl",
+        rol = Rol.ADMIN,
+        faenaId = "FAENA-DEMO-01",
+        capatazId = null,
+        activo = true
     )
 
+    @Before
+    fun limpiarSesion() {
+        Sesion.cerrar()
+    }
+
+    @After
+    fun cerrarSesion() {
+        Sesion.cerrar()
+    }
+
     @Test
-    fun `correo invalido muestra error y no consulta el repositorio`() {
+    fun `correo invalido muestra error y no consulta el repositorio`() = runTest {
         viewModel.actualizarCorreo("correo-sin-arroba")
-        viewModel.actualizarContrasena("demo1234")
+        viewModel.actualizarContrasena("admin1234")
 
-        val resultado = viewModel.ingresar()
+        viewModel.ingresar()
+        advanceUntilIdle()
 
-        assertNull(resultado)
         assertEquals(
             "El correo no tiene un formato válido.",
             viewModel.uiState.value.errorCorreo
         )
-        verify(exactly = 0) { auth.autenticar(any(), any()) }
+        assertFalse(viewModel.uiState.value.sesionIniciada)
+        coVerify(exactly = 0) { auth.login(any(), any()) }
     }
 
     @Test
-    fun `clave vacia muestra error`() {
-        viewModel.actualizarCorreo("obrero@smartvolt.cl")
+    fun `clave vacia muestra error`() = runTest {
+        viewModel.actualizarCorreo("joaq.rojasl@duocuc.cl")
         viewModel.actualizarContrasena("")
 
-        val resultado = viewModel.ingresar()
+        viewModel.ingresar()
+        advanceUntilIdle()
 
-        assertNull(resultado)
         assertEquals("Ingresa tu contraseña.", viewModel.uiState.value.errorContrasena)
-        verify(exactly = 0) { auth.autenticar(any(), any()) }
+        coVerify(exactly = 0) { auth.login(any(), any()) }
     }
 
     @Test
-    fun `credenciales correctas devuelven la cuenta`() {
-        every {
-            auth.autenticar("obrero@smartvolt.cl", "demo1234")
-        } returns cuentaDemo
-        viewModel.actualizarCorreo("obrero@smartvolt.cl")
-        viewModel.actualizarContrasena("demo1234")
+    fun `credenciales correctas guardan token y usuario en la sesion`() = runTest {
+        coEvery {
+            auth.login("joaq.rojasl@duocuc.cl", "admin1234")
+        } returns LoginResponse(token = "token-123", usuario = administrador)
+        viewModel.actualizarCorreo("joaq.rojasl@duocuc.cl")
+        viewModel.actualizarContrasena("admin1234")
 
-        val resultado = viewModel.ingresar()
+        viewModel.ingresar()
+        advanceUntilIdle()
 
-        assertNotNull(resultado)
-        assertEquals("OP-001", resultado?.workerId)
-        assertTrue(viewModel.uiState.value.mensaje.startsWith("Bienvenido"))
-        assertTrue(!viewModel.uiState.value.mensajeEsError)
-        verify(exactly = 1) { auth.autenticar("obrero@smartvolt.cl", "demo1234") }
+        val estado = viewModel.uiState.value
+        assertTrue(estado.sesionIniciada)
+        assertFalse(estado.mensajeEsError)
+        assertEquals("token-123", Sesion.token)
+        assertEquals(administrador, Sesion.usuario)
+        coVerify(exactly = 1) { auth.login("joaq.rojasl@duocuc.cl", "admin1234") }
     }
 
     @Test
-    fun `credenciales incorrectas muestran mensaje de error`() {
-        every {
-            auth.autenticar("obrero@smartvolt.cl", "otraclave")
-        } returns null
-        viewModel.actualizarCorreo("obrero@smartvolt.cl")
+    fun `credenciales incorrectas muestran mensaje de error`() = runTest {
+        val cuerpo = """{"error":"Correo o clave incorrectos"}"""
+            .toResponseBody("application/json".toMediaType())
+        coEvery {
+            auth.login("joaq.rojasl@duocuc.cl", "otraclave")
+        } throws HttpException(Response.error<Any>(401, cuerpo))
+        viewModel.actualizarCorreo("joaq.rojasl@duocuc.cl")
         viewModel.actualizarContrasena("otraclave")
 
-        val resultado = viewModel.ingresar()
+        viewModel.ingresar()
+        advanceUntilIdle()
 
-        assertNull(resultado)
-        assertTrue(viewModel.uiState.value.mensajeEsError)
-        assertEquals(
-            "Credenciales no reconocidas. Usa una cuenta de demostración.",
-            viewModel.uiState.value.mensaje
-        )
+        val estado = viewModel.uiState.value
+        assertFalse(estado.sesionIniciada)
+        assertTrue(estado.mensajeEsError)
+        assertEquals("Correo o clave incorrectos.", estado.mensaje)
+        assertNull(Sesion.usuario)
+        assertNull(Sesion.token)
     }
 }

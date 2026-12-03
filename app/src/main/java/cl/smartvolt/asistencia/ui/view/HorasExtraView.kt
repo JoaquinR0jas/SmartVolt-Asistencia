@@ -58,10 +58,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.smartvolt.asistencia.modelo.DemoAccount
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.EstadoSolicitud
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.ui.components.EmptyState
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
@@ -79,7 +79,7 @@ import java.util.Locale
 @Composable
 // Pantalla de horas extra para obreros y administradores
 fun HorasExtraView(
-    cuenta: DemoAccount,
+    usuario: Usuario,
     onVolver: () -> Unit,
     viewModel: HorasExtraViewModel = viewModel()
 ) {
@@ -87,12 +87,12 @@ fun HorasExtraView(
     val solicitudes = estado.solicitudes
 
     // Limpia el mensaje al cambiar de usuario
-    LaunchedEffect(cuenta.workerId) { viewModel.limpiarMensaje() }
+    LaunchedEffect(usuario.id) { viewModel.limpiarMensaje() }
 
     // el obrero ve el formulario, el admin ve la bandeja para aprobar o rechazar
-    if (cuenta.role == WorkerRole.WORKER) {
+    if (usuario.rol == Rol.OBRERO) {
         FormularioObrero(
-            cuenta = cuenta,
+            usuario = usuario,
             solicitudes = solicitudes,
             mensaje = estado.mensaje,
             guardando = estado.guardando,
@@ -121,7 +121,7 @@ fun HorasExtraView(
 @Composable
 // Formulario donde el obrero pide horas extra
 private fun FormularioObrero(
-    cuenta: DemoAccount,
+    usuario: Usuario,
     solicitudes: List<SolicitudHoraExtra>,
     mensaje: String?,
     guardando: Boolean,
@@ -162,7 +162,7 @@ private fun FormularioObrero(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Solicitar horas extra",
-                    subtitle = "Trabajador - ${cuenta.siteName}",
+                    subtitle = "Trabajador - ${usuario.faenaId}",
                     onBack = onVolver,
                     trailing = {
                         IconButton(onClick = onActualizar) {

@@ -59,8 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Rol
+import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.ResourceStatusCard
 import cl.smartvolt.asistencia.ui.components.SectionLabel
@@ -75,7 +75,7 @@ import cl.smartvolt.asistencia.viewmodel.InicioViewModel
 @Composable
 // Pantalla de inicio con el resumen del dia y los accesos
 fun InicioView(
-    cuenta: DemoAccount,
+    usuario: Usuario,
     onIrAsistencia: () -> Unit,
     onIrHistorial: () -> Unit,
     onAbrirPanel: () -> Unit,
@@ -91,8 +91,8 @@ fun InicioView(
     LaunchedEffect(Unit) { visible = true }
 
     // Roles para decidir que accesos mostrar
-    val esObrero = cuenta.role == WorkerRole.WORKER
-    val esAdmin = cuenta.role == WorkerRole.ADMIN
+    val esObrero = usuario.rol == Rol.OBRERO
+    val esAdmin = usuario.rol == Rol.ADMIN
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -116,7 +116,7 @@ fun InicioView(
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("SmartVolt", style = MaterialTheme.typography.titleMedium)
-                        SectionLabel(text = cuenta.roleLabel)
+                        SectionLabel(text = usuario.rol.etiqueta)
                     }
                     IconButton(onClick = viewModel::cargar) {
                         Icon(
@@ -151,7 +151,7 @@ fun InicioView(
                     // SALUDO Y FECHA
                     Column {
                         Text(
-                            text = "Hola, ${cuenta.displayName.substringBefore(" ")}",
+                            text = "Hola, ${usuario.nombre.substringBefore(" ")}",
                             style = MaterialTheme.typography.headlineMedium
                         )
                         Spacer(Modifier.height(4.dp))
@@ -210,7 +210,7 @@ fun InicioView(
                     detalle = "Revisa tus registros y su estado.",
                     onClick = onIrHistorial
                 )
-                if (cuenta.role == WorkerRole.SUPERVISOR || esAdmin) {
+                if (usuario.rol == Rol.CAPATAZ || esAdmin) {
                     AccesoCard(
                         icon = Icons.Outlined.Groups,
                         titulo = "Panel de faena",
@@ -255,12 +255,12 @@ fun InicioView(
                 ) {
                     Column(modifier = Modifier.padding(17.dp)) {
                         // DATOS DE LA SESION
-                        SectionLabel(text = "Sesión de demostración")
+                        SectionLabel(text = "Sesión")
                         Spacer(Modifier.height(10.dp))
-                        FilaDato(Icons.Outlined.Badge, cuenta.email)
-                        FilaDato(Icons.Outlined.Badge, cuenta.workerId)
-                        FilaDato(Icons.Outlined.LocationOn, cuenta.siteName)
-                        FilaDato(Icons.Outlined.AccessTime, cuenta.shiftLabel)
+                        FilaDato(Icons.Outlined.Badge, usuario.nombre)
+                        FilaDato(Icons.Outlined.Badge, usuario.correo)
+                        FilaDato(Icons.Outlined.LocationOn, "Faena ${usuario.faenaId}")
+                        FilaDato(Icons.Outlined.AccessTime, usuario.rol.etiqueta)
                     }
                 }
                 Spacer(Modifier.height(20.dp))

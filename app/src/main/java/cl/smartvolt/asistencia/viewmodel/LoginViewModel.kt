@@ -1,12 +1,17 @@
 package cl.smartvolt.asistencia.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.AuthRepository
 import cl.smartvolt.asistencia.datos.Contenedor
-import cl.smartvolt.asistencia.modelo.DemoAccount
+import cl.smartvolt.asistencia.datos.mensajeDeLogin
+import cl.smartvolt.asistencia.util.Sesion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 // Datos del formulario de login
 data class LoginUiState(
@@ -16,11 +21,11 @@ data class LoginUiState(
     val errorContrasena: String = "",
     val mensaje: String = "",
     val mensajeEsError: Boolean = false,
-    val mostrarClave: Boolean = false
+    val cargando: Boolean = false,
+    val sesionIniciada: Boolean = false
 )
 
-// Valida el correo y la contrasena contra las cuentas demo.
-// El login sigue siendo local, pero pasa por AuthRepository para poder mockearlo.
+// Autentica contra el backend. Ya no valida contra listas locales de demo.
 class LoginViewModel(
     private val authRepository: AuthRepository
 ) : ViewModel() {
@@ -37,23 +42,19 @@ class LoginViewModel(
 
     // Guarda el correo y limpia el error anterior
     fun actualizarCorreo(valor: String) {
-        _uiState.value = _uiState.value.copy(correo = valor, errorCorreo = "", mensaje = "")
+        _uiState.update { it.copy(correo = valor, errorCorreo = "", mensaje = "") }
     }
 
-    // Guarda la contrasena y limpia el error anterior
+    // Guarda la contraseña y limpia el error anterior
     fun actualizarContrasena(valor: String) {
-        _uiState.value = _uiState.value.copy(contrasena = valor, errorContrasena = "", mensaje = "")
+        _uiState.update { it.copy(contrasena = valor, errorContrasena = "", mensaje = "") }
     }
 
-    // Muestra u oculta la contrasena
-    fun cambiarClaveVisible() {
-        _uiState.value = _uiState.value.copy(mostrarClave = !_uiState.value.mostrarClave)
-    }
-
-    // Revisa los datos y devuelve la cuenta si existe
-    fun ingresar(): DemoAccount? {
+    // Valida el formulario y pide el token al backend.
+    fun ingresar() {
         val estado = _uiState.value
-        // login contra las cuentas demo, todavía no hay backend de usuarios
+        if (estado.cargando) return
+
         val errorCorreo = when {
             estado.correo.isBlank() -> "Ingresa tu correo electrónico."
             !formatoCorreo.matches(estado.correo.trim()) ->
@@ -67,44 +68,43 @@ class LoginViewModel(
         }
 
         if (errorCorreo.isNotEmpty() || errorContrasena.isNotEmpty()) {
-            _uiState.value = estado.copy(
-                errorCorreo = errorCorreo,
-                errorContrasena = errorContrasena,
-                mensaje = "",
-                mensajeEsError = false
-            )
-            return null
+            _uiState.update {
+                it.copy(
+                    errorCorreo = errorCorreo,
+                    errorContrasena = errorContrasena,
+                    mensaje = "",
+                    mensajeEsError = false
+                )
+            }
+            return
         }
 
-        val cuenta = authRepository.autenticar(estado.correo.trim(), estado.contrasena)
-        if (cuenta == null) {
-            _uiState.value = estado.copy(
-                errorCorreo = "",
-                errorContrasena = "",
-                mensaje = "Credenciales no reconocidas. Usa una cuenta de demostración.",
-                mensajeEsError = true
-            )
-            return null
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(cargando = true, mensaje = "", mensajeEsError = false)
+            }
+            try {
+                val respuesta = authRepository.login(estado.correo.trim(), estado.contrasena)
+                Sesion.iniciar(respuesta.usuario, respuesta.token)
+                _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        sesionIniciada = true,
+                        mensaje = "Bienvenido, ${respuesta.usuario.nombre}.",
+                        mensajeEsError = false
+                    )
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        mensaje = mensajeDeLogin(error),
+                        mensajeEsError = true
+                    )
+                }
+            }
         }
-
-        _uiState.value = estado.copy(
-            mensaje = "Bienvenido, ${cuenta.displayName}.",
-            mensajeEsError = false
-        )
-        return cuenta
-    }
-
-    // Entra directo con una cuenta de demostracion
-    fun accesoDemo(cuenta: DemoAccount): DemoAccount {
-        // los botones demo rellenan el formulario y entran directo
-        _uiState.value = _uiState.value.copy(
-            correo = cuenta.email,
-            contrasena = cuenta.password,
-            errorCorreo = "",
-            errorContrasena = "",
-            mensaje = "Acceso demo como ${cuenta.roleLabel}.",
-            mensajeEsError = false
-        )
-        return cuenta
     }
 }

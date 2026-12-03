@@ -41,19 +41,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Rol
+import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 
 @Composable
-// Pantalla de gestion con las acciones segun el rol
+// Pantalla de gestión con las acciones según el rol
 fun GestionView(
-    cuenta: DemoAccount,
+    usuario: Usuario,
     onAbrirPanel: () -> Unit,
     onAbrirFaena: () -> Unit,
     onAbrirReporte: () -> Unit,
     onAbrirHorasExtra: () -> Unit,
+    onAbrirUsuarios: () -> Unit,
+    onAbrirCuadrilla: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -72,14 +74,14 @@ fun GestionView(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Gestión",
-                    subtitle = "Acciones para ${cuenta.roleLabel}"
+                    subtitle = "Acciones para ${usuario.rol.etiqueta}"
                 )
 
                 Spacer(Modifier.height(16.dp))
                 // ACCIONES POR ROL
-                when (cuenta.role) {
+                when (usuario.rol) {
                     // OBRERO
-                    WorkerRole.WORKER -> {
+                    Rol.OBRERO -> {
                         TarjetaAccion(
                             icon = Icons.Outlined.Timer,
                             titulo = "Horas extra",
@@ -88,8 +90,14 @@ fun GestionView(
                         )
                     }
 
-                    // SUPERVISOR
-                    WorkerRole.SUPERVISOR -> {
+                    // CAPATAZ
+                    Rol.CAPATAZ -> {
+                        TarjetaAccion(
+                            icon = Icons.Outlined.Person,
+                            titulo = "Mi cuadrilla",
+                            detalle = "Obreros asignados, su estado y última marca.",
+                            onClick = onAbrirCuadrilla
+                        )
                         TarjetaAccion(
                             icon = Icons.Outlined.Groups,
                             titulo = "Panel de faena",
@@ -99,7 +107,13 @@ fun GestionView(
                     }
 
                     // ADMINISTRADOR
-                    WorkerRole.ADMIN -> {
+                    Rol.ADMIN -> {
+                        TarjetaAccion(
+                            icon = Icons.Outlined.Person,
+                            titulo = "Usuarios",
+                            detalle = "Crea obreros y capataces, o desactiva cuentas.",
+                            onClick = onAbrirUsuarios
+                        )
                         TarjetaAccion(
                             icon = Icons.Outlined.Groups,
                             titulo = "Panel de faena",
@@ -125,12 +139,6 @@ fun GestionView(
                             onClick = onAbrirHorasExtra
                         )
                     }
-
-                    else -> Text(
-                        text = "Este rol no tiene acciones adicionales en la demo.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -140,20 +148,20 @@ fun GestionView(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(17.dp)) {
-                        // DATOS DE LA SESION
-                        SectionLabel(text = "Sesión de demostración")
+                        // DATOS DE LA SESIÓN
+                        SectionLabel(text = "Sesión")
                         Spacer(Modifier.height(10.dp))
-                        FilaDato(Icons.Outlined.Person, cuenta.displayName)
-                        FilaDato(Icons.Outlined.Badge, cuenta.workerId)
-                        FilaDato(Icons.Outlined.Work, cuenta.position)
-                        FilaDato(Icons.Outlined.LocationOn, cuenta.siteName)
-                        FilaDato(Icons.Outlined.Schedule, cuenta.shiftLabel)
+                        FilaDato(Icons.Outlined.Person, usuario.nombre)
+                        FilaDato(Icons.Outlined.Badge, usuario.correo)
+                        FilaDato(Icons.Outlined.Work, usuario.rol.etiqueta)
+                        FilaDato(Icons.Outlined.LocationOn, "Faena ${usuario.faenaId}")
+                        FilaDato(Icons.Outlined.Schedule, "ID ${usuario.id}")
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 10.dp),
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
                         Text(
-                            text = "Datos ficticios. Sin backend ni datos personales reales.",
+                            text = "Cuenta registrada en el backend de SmartVolt.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -161,7 +169,7 @@ fun GestionView(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                // CERRAR SESION
+                // CERRAR SESIÓN
                 OutlinedButton(
                     onClick = onCerrarSesion,
                     modifier = Modifier
@@ -179,7 +187,7 @@ fun GestionView(
 }
 
 @Composable
-// Tarjeta con una accion de gestion
+// Tarjeta con una acción de gestión
 private fun TarjetaAccion(
     icon: ImageVector,
     titulo: String,

@@ -7,7 +7,7 @@ import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.util.Sesion
 import cl.smartvolt.asistencia.util.Validaciones
 import java.time.LocalDate
@@ -37,11 +37,11 @@ class HorasExtraViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio)
 
-    private val cuenta = Sesion.cuenta
+    private val usuario = Sesion.usuario
 
-    private val workerId = cuenta?.workerId ?: Asistencia.WORKER_ID
-    private val siteId = cuenta?.siteId ?: Asistencia.SITE_ID
-    private val esAdmin = cuenta?.role == WorkerRole.ADMIN
+    private val workerId = usuario?.id ?: Asistencia.WORKER_ID
+    private val siteId = usuario?.faenaId ?: Asistencia.SITE_ID
+    private val esAdmin = usuario?.rol == Rol.ADMIN
 
     private val _uiState = MutableStateFlow(HorasExtraUiState())
     val uiState: StateFlow<HorasExtraUiState> = _uiState.asStateFlow()
@@ -76,7 +76,7 @@ class HorasExtraViewModel(
     // Valida y guarda una solicitud nueva
     fun solicitar(fecha: LocalDate?, desde: String, hasta: String, motivo: String) {
         // el obrero es el único que puede crear solicitudes
-        if (cuenta?.role != WorkerRole.WORKER) {
+        if (usuario?.rol != Rol.OBRERO) {
             _uiState.update { it.copy(mensaje = "Solo el obrero puede crear una solicitud.") }
             return
         }
@@ -99,7 +99,7 @@ class HorasExtraViewModel(
                                     .toInstant().toEpochMilli(),
                                 authorizedStartMillis = datos.startMillis,
                                 authorizedEndMillis = datos.endMillis,
-                                approverRole = WorkerRole.ADMIN.name,
+                                approverRole = Rol.ADMIN.name,
                                 approverId = "",
                                 status = SolicitudHoraExtra.PENDIENTE,
                                 reason = datos.reason
@@ -132,13 +132,13 @@ class HorasExtraViewModel(
 
     // Aprueba una solicitud pendiente
     fun aprobar(approvalId: String) {
-        if (cuenta?.role != WorkerRole.ADMIN) return
+        if (usuario?.rol != Rol.ADMIN) return
         decidir(approvalId, SolicitudHoraExtra.APROBADA, null, "Solicitud aprobada.")
     }
 
     // Rechaza una solicitud con un motivo
     fun rechazar(approvalId: String, motivo: String) {
-        if (cuenta?.role != WorkerRole.ADMIN || motivo.isBlank()) return
+        if (usuario?.rol != Rol.ADMIN || motivo.isBlank()) return
         decidir(approvalId, SolicitudHoraExtra.RECHAZADA, motivo.trim(), "Solicitud rechazada.")
     }
 
@@ -154,7 +154,7 @@ class HorasExtraViewModel(
                 repositorio.decidirSolicitud(
                     approvalId = approvalId,
                     estado = estado,
-                    approverId = cuenta?.workerId.orEmpty(),
+                    approverId = usuario?.id.orEmpty(),
                     nota = nota
                 )
                 _uiState.update { it.copy(mensaje = mensaje, error = null) }

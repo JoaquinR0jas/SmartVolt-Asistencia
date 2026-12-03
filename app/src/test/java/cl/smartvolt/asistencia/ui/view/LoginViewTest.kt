@@ -10,8 +10,8 @@ import androidx.compose.ui.test.performTextInput
 import cl.smartvolt.asistencia.datos.AuthRepository
 import cl.smartvolt.asistencia.ui.theme.SmartVoltAsistenciaTheme
 import cl.smartvolt.asistencia.viewmodel.LoginViewModel
+import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.verify
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +48,5 @@ class LoginViewTest {
 
         reglaCompose.onNodeWithText("El correo no tiene un formato válido.")
             .assertIsDisplayed()
-        verify(exactly = 0) { auth.autenticar(any(), any()) }
-    }
+        coVerify(exactly = 0) { auth.login(any(), any()) }    }
 }

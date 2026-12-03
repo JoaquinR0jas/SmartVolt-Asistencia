@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 data class PanelUiState(
     val faena: Faena = faenaPorDefecto(),
     val marcasHoy: List<Asistencia> = emptyList(),
+    val nombres: Map<String, String> = emptyMap(),
     val totalTrabajadores: Int = 0,
     val presentes: Int = 0,
     val conSalida: Int = 0,
@@ -29,7 +30,7 @@ data class PanelUiState(
     val error: String? = null
 )
 
-// Calcula presentes, salidas y pendientes del dia con una carga puntual
+// Calcula presentes, salidas y pendientes del día con una carga puntual
 class PanelViewModel(
     private val repositorio: Repositorio
 ) : ViewModel() {
@@ -37,8 +38,8 @@ class PanelViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio)
 
-    // Faena de la sesion actual
-    private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
+    // Faena de la sesión actual
+    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
 
     private val _uiState = MutableStateFlow(PanelUiState())
     val uiState: StateFlow<PanelUiState> = _uiState.asStateFlow()
@@ -47,13 +48,16 @@ class PanelViewModel(
         cargar()
     }
 
-    // Trae las marcas de la faena y recalcula los contadores del dia
+    // Trae las marcas de la faena y recalcula los contadores del día
     fun cargar() {
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
             try {
                 val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
                 val marcas = repositorio.listarAsistencias(siteId = siteId, workerId = null)
+                val usuarios = runCatching { repositorio.listarUsuarios() }
+                    .getOrDefault(emptyList())
+                val nombres = usuarios.associate { it.id to it.nombre }
                 val hoy = marcas.filter { Fechas.esHoy(it.timestampMillis) }
                 val ultimas = hoy.groupBy { it.workerId }
                     .mapValues { (_, lista) -> lista.maxByOrNull { it.timestampMillis } }
@@ -63,6 +67,7 @@ class PanelViewModel(
                         cargando = false,
                         faena = faena,
                         marcasHoy = hoy.sortedBy { marca -> marca.timestampMillis },
+                        nombres = nombres,
                         totalTrabajadores = ultimas.size,
                         presentes = ultimas.values.count { marca ->
                             marca?.type == Asistencia.TYPE_CHECK_IN

@@ -29,11 +29,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Rol
+import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 
-// Rutas internas de las pestanas y pantallas
+// Rutas internas de las pestañas y pantallas
 private const val RUTA_INICIO = "inicio"
 private const val RUTA_ASISTENCIA = "asistencia"
 private const val RUTA_HISTORIAL = "historial"
@@ -42,11 +42,13 @@ private const val RUTA_PANEL = "panel"
 private const val RUTA_FAENA = "faena"
 private const val RUTA_REPORTE = "reporte"
 private const val RUTA_HORAS_EXTRA = "horas_extra"
+private const val RUTA_USUARIOS = "usuarios"
+private const val RUTA_CUADRILLA = "cuadrilla"
 
-// Una pestana de la barra inferior
+// Una pestaña de la barra inferior
 private data class Pestana(val ruta: String, val etiqueta: String, val icono: ImageVector)
 
-// Pestanas visibles en la barra inferior
+// Pestañas visibles en la barra inferior
 private val pestanas = listOf(
     Pestana(RUTA_INICIO, "Inicio", Icons.Outlined.Home),
     Pestana(RUTA_ASISTENCIA, "Asistencia", Icons.Outlined.MyLocation),
@@ -55,12 +57,12 @@ private val pestanas = listOf(
 )
 
 @Composable
-// Contenedor con barra inferior y navegacion interna
+// Contenedor con barra inferior y navegación interna
 fun MainContainerView(
-    cuenta: DemoAccount,
+    usuario: Usuario,
     onCerrarSesion: () -> Unit
 ) {
-    // Controlador de navegacion de las pestanas
+    // Controlador de navegación de las pestañas
     val nav = rememberNavController()
     val entrada by nav.currentBackStackEntryAsState()
     val rutaActual = entrada?.destination?.route ?: RUTA_INICIO
@@ -103,7 +105,7 @@ fun MainContainerView(
         ) {
             composable(RUTA_INICIO) {
                 InicioView(
-                    cuenta = cuenta,
+                    usuario = usuario,
                     onIrAsistencia = { nav.irAPestana(RUTA_ASISTENCIA) },
                     onIrHistorial = { nav.irAPestana(RUTA_HISTORIAL) },
                     onAbrirPanel = { nav.navigate(RUTA_PANEL) { launchSingleTop = true } },
@@ -125,13 +127,15 @@ fun MainContainerView(
 
             composable(RUTA_GESTION) {
                 GestionView(
-                    cuenta = cuenta,
+                    usuario = usuario,
                     onAbrirPanel = { nav.navigate(RUTA_PANEL) { launchSingleTop = true } },
                     onAbrirFaena = { nav.navigate(RUTA_FAENA) { launchSingleTop = true } },
                     onAbrirReporte = { nav.navigate(RUTA_REPORTE) { launchSingleTop = true } },
                     onAbrirHorasExtra = {
                         nav.navigate(RUTA_HORAS_EXTRA) { launchSingleTop = true }
                     },
+                    onAbrirUsuarios = { nav.navigate(RUTA_USUARIOS) { launchSingleTop = true } },
+                    onAbrirCuadrilla = { nav.navigate(RUTA_CUADRILLA) { launchSingleTop = true } },
                     onCerrarSesion = onCerrarSesion
                 )
             }
@@ -140,9 +144,38 @@ fun MainContainerView(
                 PanelView(onVolver = { nav.popBackStack() })
             }
 
+            // solo el admin administra usuarios
+            composable(RUTA_USUARIOS) {
+                if (usuario.rol != Rol.ADMIN) {
+                    AccesoDenegado(
+                        titulo = "Usuarios",
+                        detalle = "Solo el administrador puede crear y desactivar usuarios.",
+                        onVolver = { nav.popBackStack() }
+                    )
+                } else {
+                    UsuariosView(onVolver = { nav.popBackStack() })
+                }
+            }
+
+            // solo el capataz ve su propia cuadrilla
+            composable(RUTA_CUADRILLA) {
+                if (usuario.rol != Rol.CAPATAZ) {
+                    AccesoDenegado(
+                        titulo = "Mi cuadrilla",
+                        detalle = "Esta sección está disponible para el capataz.",
+                        onVolver = { nav.popBackStack() }
+                    )
+                } else {
+                    CuadrillaView(
+                        usuario = usuario,
+                        onVolver = { nav.popBackStack() }
+                    )
+                }
+            }
+
             // el admin es el único que puede entrar a faena y al reporte
             composable(RUTA_FAENA) {
-                if (cuenta.role != WorkerRole.ADMIN) {
+                if (usuario.rol != Rol.ADMIN) {
                     AccesoDenegado(
                         titulo = "Faena",
                         detalle = "Solo el administrador puede cambiar el lugar de la faena.",
@@ -157,7 +190,7 @@ fun MainContainerView(
             }
 
             composable(RUTA_REPORTE) {
-                if (cuenta.role != WorkerRole.ADMIN) {
+                if (usuario.rol != Rol.ADMIN) {
                     AccesoDenegado(
                         titulo = "Registro del mes",
                         detalle = "Solo el administrador puede ver el registro del mes.",
@@ -165,16 +198,16 @@ fun MainContainerView(
                     )
                 } else {
                     ReporteView(
-                        siteName = cuenta.siteName,
+                        siteName = usuario.faenaId,
                         onVolver = { nav.popBackStack() }
                     )
                 }
             }
 
             composable(RUTA_HORAS_EXTRA) {
-                when (cuenta.role) {
-                    WorkerRole.WORKER, WorkerRole.ADMIN -> HorasExtraView(
-                        cuenta = cuenta,
+                when (usuario.rol) {
+                    Rol.OBRERO, Rol.ADMIN -> HorasExtraView(
+                        usuario = usuario,
                         onVolver = { nav.popBackStack() }
                     )
 
@@ -189,7 +222,7 @@ fun MainContainerView(
     }
 }
 
-// Cambia de pestana guardando el estado
+// Cambia de pestaña guardando el estado
 private fun NavHostController.irAPestana(ruta: String) {
     navigate(ruta) {
         popUpTo(RUTA_INICIO) { saveState = true }
