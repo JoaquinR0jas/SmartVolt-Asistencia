@@ -85,6 +85,8 @@ class LoginViewModel(
             }
             try {
                 val respuesta = authRepository.login(estado.correo.trim(), estado.contrasena)
+                // Limpia la caché anterior para no mezclar datos de otra sesión.
+                runCatching { Contenedor.repositorio.limpiarCache() }
                 Sesion.iniciar(respuesta.usuario, respuesta.token)
                 _uiState.update {
                     it.copy(

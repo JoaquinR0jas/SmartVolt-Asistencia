@@ -31,7 +31,7 @@ class Notificacion(private val context: Context) {
         val aviso = NotificationCompat.Builder(context, CANAL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(titulo)
-            .setContentText("Marca guardada en este dispositivo. Pendiente de sincronización.")
+            .setContentText("Marca guardada en el servidor.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()

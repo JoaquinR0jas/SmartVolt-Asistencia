@@ -7,6 +7,7 @@ import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.faenaPorDefecto
 import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.Sesion
@@ -40,7 +41,7 @@ class PanelViewModel(
     constructor() : this(Contenedor.repositorio)
 
     // Faena de la sesión actual
-    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
+    private val siteId = Sesion.usuario?.faenaId.orEmpty()
 
     private val _uiState = MutableStateFlow(PanelUiState())
     val uiState: StateFlow<PanelUiState> = _uiState.asStateFlow()
@@ -56,8 +57,19 @@ class PanelViewModel(
             try {
                 val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
                 val marcas = repositorio.listarAsistencias(siteId = siteId, workerId = null)
-                val usuarios = runCatching { repositorio.listarUsuarios() }
-                    .getOrDefault(emptyList())
+                // El capataz no puede listar todos los usuarios: usa su cuadrilla.
+                val usuarios = if (Sesion.usuario?.rol == Rol.CAPATAZ) {
+                    val capatazId = Sesion.usuario?.id
+                    if (capatazId.isNullOrBlank()) {
+                        emptyList()
+                    } else {
+                        runCatching { repositorio.listarCuadrilla(capatazId) }
+                            .getOrDefault(emptyList())
+                    }
+                } else {
+                    runCatching { repositorio.listarUsuarios() }
+                        .getOrDefault(emptyList())
+                }
                 val nombres = usuarios.associate { it.id to it.nombre }
                 val hoy = marcas.filter { Fechas.esHoy(it.timestampMillis) }
                 val ultimas = hoy.groupBy { it.workerId }

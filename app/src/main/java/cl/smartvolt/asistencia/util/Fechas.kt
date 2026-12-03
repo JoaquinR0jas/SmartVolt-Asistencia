@@ -4,6 +4,7 @@ import cl.smartvolt.asistencia.modelo.Asistencia
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -38,6 +39,15 @@ object Fechas {
         val formato = DateTimeFormatter.ofPattern("MMMM yyyy", localeCl)
         return mes.atDay(1).format(formato)
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase(localeCl) else it.toString() }
+    }
+
+    // Muestra la hora del clima de Open-Meteo ("2026-12-03T10:00" -> "10:00")
+    fun horaClima(texto: String): String {
+        if (texto.isBlank()) return texto
+        return runCatching {
+            LocalDateTime.parse(texto)
+                .format(DateTimeFormatter.ofPattern("HH:mm", localeCl))
+        }.getOrDefault(texto)
     }
 
     // Revisa si una marca es de hoy
@@ -76,5 +86,6 @@ data class Jornada(
 ) {
     val tieneEntrada: Boolean get() = entrada != null
     val tieneSalida: Boolean get() = salida != null
-    val completa: Boolean get() = tieneEntrada && tieneSalida
+    // Completa solo si hay entrada, salida y la última marca del día es la salida.
+    val completa: Boolean get() = tieneEntrada && tieneSalida && !entradaAbierta
 }

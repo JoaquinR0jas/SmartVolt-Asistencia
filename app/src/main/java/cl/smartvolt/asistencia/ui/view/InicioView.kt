@@ -68,6 +68,7 @@ import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MensajeError
+import cl.smartvolt.asistencia.ui.components.RefrescarAlVolver
 import cl.smartvolt.asistencia.ui.components.ResourceStatusCard
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltMark
@@ -96,6 +97,8 @@ fun InicioView(
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { visible = true }
+    // Refresca la jornada al volver de marcar asistencia.
+    RefrescarAlVolver { viewModel.cargar() }
 
     // Roles para decidir que accesos mostrar
     val esObrero = usuario.rol == Rol.OBRERO
@@ -187,25 +190,26 @@ fun InicioView(
                 // TARJETA DE SINCRONIZACION
                 ResourceStatusCard(
                     icon = Icons.Outlined.CloudOff,
-                    eyebrow = "Sincronización",
+                    eyebrow = "Asistencia",
                     title = if (estado.pendientes == 0) {
-                        "Todo al día"
+                        "Marcas guardadas"
                     } else {
-                        "${estado.pendientes} marcas pendientes"
+                        "${estado.pendientes} marcas locales"
                     },
                     detail = if (estado.pendientes == 0) {
-                        "No hay marcas esperando envío al servidor."
+                        "Todas las marcas de hoy están guardadas en el servidor."
                     } else {
-                        "Guardadas en este dispositivo. Se enviarán cuando exista backend."
+                        "Esas marcas vienen de la caché local del dispositivo."
                     },
                     tone = if (estado.pendientes == 0) StatusTone.OK else StatusTone.WARNING,
-                    pillText = if (estado.pendientes == 0) "Al día" else "Pendiente"
+                    pillText = if (estado.pendientes == 0) "Guardada" else "Local"
                 )
 
                 Spacer(Modifier.height(16.dp))
                 // CLIMA DE LA FAENA (API EXTERNA OPEN-METEO)
                 TarjetaClima(
                     clima = estado.clima,
+                    cargando = estado.climaCargando,
                     error = estado.climaError,
                     faena = estado.faena.name
                 )
@@ -476,7 +480,7 @@ private fun TarjetaJornada(
 
 @Composable
 // Tarjeta con el clima actual de la faena. Si Open-Meteo falla, muestra el aviso.
-private fun TarjetaClima(clima: Clima?, error: String?, faena: String) {
+private fun TarjetaClima(clima: Clima?, cargando: Boolean, error: String?, faena: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -499,7 +503,11 @@ private fun TarjetaClima(clima: Clima?, error: String?, faena: String) {
             Spacer(Modifier.height(12.dp))
             if (clima == null) {
                 Text(
-                    text = error ?: "No se pudo cargar el clima.",
+                    text = if (cargando) {
+                        "Cargando clima..."
+                    } else {
+                        error ?: "No se pudo cargar el clima."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -542,7 +550,7 @@ private fun TarjetaClima(clima: Clima?, error: String?, faena: String) {
                 if (clima.hora.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Actualizado: ${clima.hora}",
+                        text = "Actualizado: ${Fechas.horaClima(clima.hora)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

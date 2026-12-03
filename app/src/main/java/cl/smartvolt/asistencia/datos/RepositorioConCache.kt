@@ -8,10 +8,12 @@ import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import retrofit2.HttpException
 
 // Permite que la UI sepa si la última lectura salió de la caché local.
 interface CacheObservable {
@@ -45,7 +47,15 @@ class RepositorioConCache(
         dato
     } catch (cancelado: CancellationException) {
         throw cancelado
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        // Solo la falta de red o un 5xx justifican mostrar la copia local.
+        // Un 401/403 es un problema de sesión y debe llegar a la pantalla.
+        val sinConexion = error is IOException ||
+            (error is HttpException && error.code() in 500..599)
+        if (!sinConexion) {
+            marcar(false)
+            throw error
+        }
         marcar(true)
         cacheFn()
     }
@@ -77,7 +87,11 @@ class RepositorioConCache(
         workerId: String?
     ): List<Asistencia> = leer(
         remotoFn = { remoto.listarAsistencias(siteId, workerId) },
-        guardar = { marcas -> marcas.forEach { db.asistenciaDao().guardar(it.aLocal()) } },
+        guardar = { marcas ->
+            // La tabla se reemplaza para no dejar marcas que el servidor ya no tiene.
+            db.asistenciaDao().limpiarTodo()
+            marcas.forEach { db.asistenciaDao().guardar(it.aLocal()) }
+        },
         cacheFn = {
             db.asistenciaDao().listar(siteId, workerId).map { it.aDominio() }
         }
@@ -93,7 +107,10 @@ class RepositorioConCache(
         workerId: String?
     ): List<SolicitudHoraExtra> = leer(
         remotoFn = { remoto.listarSolicitudes(siteId, workerId) },
-        guardar = { solicitudes -> solicitudes.forEach { db.solicitudDao().guardar(it.aLocal()) } },
+        guardar = { solicitudes ->
+            db.solicitudDao().limpiarTodo()
+            solicitudes.forEach { db.solicitudDao().guardar(it.aLocal()) }
+        },
         cacheFn = {
             db.solicitudDao().listar(siteId, workerId).map { it.aDominio() }
         }
@@ -116,7 +133,10 @@ class RepositorioConCache(
 
     override suspend fun listarUsuarios(rol: Rol?, capatazId: String?): List<Usuario> = leer(
         remotoFn = { remoto.listarUsuarios(rol, capatazId) },
-        guardar = { usuarios -> usuarios.forEach { db.usuarioDao().guardar(it.aLocal()) } },
+        guardar = { usuarios ->
+            db.usuarioDao().limpiarTodo()
+            usuarios.forEach { db.usuarioDao().guardar(it.aLocal()) }
+        },
         cacheFn = {
             db.usuarioDao().listar()
                 .map { it.aDominio() }
@@ -151,4 +171,12 @@ class RepositorioConCache(
         remotoFn = { remoto.desactivarUsuario(id) },
         cacheFn = { db.usuarioDao().marcarInactivo(id) }
     )
+
+    // Borra todo lo guardado: se llama al cerrar sesión o cambiar de servidor.
+    override suspend fun limpiarCache() {
+        db.faenaDao().limpiarTodo()
+        db.asistenciaDao().limpiarTodo()
+        db.solicitudDao().limpiarTodo()
+        db.usuarioDao().limpiarTodo()
+    }
 }

@@ -72,7 +72,7 @@ class CuadrillaViewModelTest {
     @Test
     fun `carga los obreros y su ultima marca`() = runTest {
         coEvery { repositorio.listarCuadrilla("USR-CAP") } returns obreros
-        coEvery { repositorio.listarAsistencias(null, null) } returns listOf(
+        coEvery { repositorio.listarAsistencias("FAENA-DEMO-01", null) } returns listOf(
             Asistencia(
                 id = "A-1",
                 workerId = "USR-OBR-1",
@@ -102,7 +102,7 @@ class CuadrillaViewModelTest {
     @Test
     fun `si fallan las marcas igual muestra la cuadrilla`() = runTest {
         coEvery { repositorio.listarCuadrilla("USR-CAP") } returns obreros
-        coEvery { repositorio.listarAsistencias(null, null) } throws IOException("sin red")
+        coEvery { repositorio.listarAsistencias("FAENA-DEMO-01", null) } throws IOException("sin red")
 
         val viewModel = CuadrillaViewModel(repositorio)
         advanceUntilIdle()

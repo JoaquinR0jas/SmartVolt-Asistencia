@@ -55,6 +55,7 @@ import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.EmptyState
 import cl.smartvolt.asistencia.ui.components.MensajeError
+import cl.smartvolt.asistencia.ui.components.RefrescarAlVolver
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.ui.components.StatusPill
@@ -85,6 +86,9 @@ fun HistorialView(viewModel: HistorialViewModel = viewModel()) {
         FiltroHistorial.SALIDAS -> marcas.filter { it.type == Asistencia.TYPE_CHECK_OUT }
     }
     val pendientes = marcas.count { it.syncState == Asistencia.PENDING_SYNC }
+
+    // Refresca la lista al volver de marcar asistencia.
+    RefrescarAlVolver { viewModel.cargar() }
 
     Column(
         modifier = Modifier
@@ -135,7 +139,7 @@ fun HistorialView(viewModel: HistorialViewModel = viewModel()) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    SectionLabel(text = "Registros locales")
+                    SectionLabel(text = "Marcas registradas")
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "${marcas.size} ${if (marcas.size == 1) "marca" else "marcas"}",
@@ -143,7 +147,7 @@ fun HistorialView(viewModel: HistorialViewModel = viewModel()) {
                     )
                 }
                 StatusPill(
-                    text = if (pendientes == 0) "Al día" else "$pendientes pendientes",
+                    text = if (pendientes == 0) "Al día" else "$pendientes locales",
                     tone = if (pendientes == 0) StatusTone.OK else StatusTone.WARNING
                 )
             }
@@ -259,7 +263,7 @@ private fun TarjetaMarca(marca: Asistencia) {
                     )
                 }
                 StatusPill(
-                    text = if (sincronizada) "Registrada" else "Pendiente",
+                    text = if (sincronizada) "Guardada" else "Local",
                     tone = if (sincronizada) StatusTone.OK else StatusTone.WARNING
                 )
             }

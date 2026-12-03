@@ -36,6 +36,7 @@ object ReportePdf {
     ): ByteArray {
         // el pdf se dibuja a mano con canvas, por eso hay tantas coordenadas sueltas
         val documento = PdfDocument()
+        try {
         val titulo = pincel(18f, Color.rgb(24, 32, 44), negrita = true)
         val subtitulo = pincel(10f, Color.rgb(90, 100, 112))
         val seccion = pincel(11f, Color.rgb(24, 32, 44), negrita = true)
@@ -164,8 +165,11 @@ object ReportePdf {
 
         return ByteArrayOutputStream().use { salida ->
             documento.writeTo(salida)
-            documento.close()
             salida.toByteArray()
+        }
+        } finally {
+            // El documento siempre se cierra, aunque falle el dibujo.
+            runCatching { documento.close() }
         }
     }
 

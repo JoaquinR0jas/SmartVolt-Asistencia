@@ -173,7 +173,7 @@ class AsistenciaViewModelTest {
     }
 
     @Test
-    fun `verificar sin faena usa la faena por defecto`() = runTest {
+    fun `verificar sin faena la deja sin configurar`() = runTest {
         coEvery { repositorio.obtenerFaena(any()) } returns null
         coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
         coEvery { ubicacion.obtener() } returns lectura
@@ -184,7 +184,10 @@ class AsistenciaViewModelTest {
         viewModel.verificar()
         advanceUntilIdle()
 
-        assertEquals("Faena Andes", viewModel.uiState.value.faena.name)
+        val estado = viewModel.uiState.value
+        assertNull(estado.faena)
+        assertNull(estado.distanciaMetros)
+        assertFalse(estado.puedeRegistrar)
     }
 
     @Test
@@ -383,7 +386,7 @@ class AsistenciaViewModelTest {
     }
 
     @Test
-    fun `si falla el guardado de la marca se informa`() = runTest {
+    fun `si falla el guardado de la marca se muestra el error real`() = runTest {
         prepararCarga()
         coEvery { ubicacion.obtener() } returns lectura
         coEvery { baliza.escanear() } returns escaneo
@@ -396,8 +399,33 @@ class AsistenciaViewModelTest {
         viewModel.registrarEntrada()
         advanceUntilIdle()
 
-        assertEquals("No se pudo guardar la marca. Intenta de nuevo.", viewModel.uiState.value.mensaje)
+        // El mensaje de éxito queda vacío y el error va a la tarjeta roja.
+        assertNull(viewModel.uiState.value.mensaje)
         assertNotNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.error.orEmpty().contains("No se pudo conectar"))
+    }
+
+    @Test
+    fun `la marca guardada queda sincronizada`() = runTest {
+        prepararCarga()
+        coEvery { ubicacion.obtener() } returns lectura
+        coEvery { baliza.escanear() } returns escaneo
+        val guardadas = mutableListOf<Asistencia>()
+        coEvery { repositorio.guardarAsistencia(any()) } answers {
+            guardadas += firstArg<Asistencia>()
+            firstArg()
+        }
+        every { notificacion.avisarEntrada() } just runs
+        val viewModel = crear()
+        advanceUntilIdle()
+        viewModel.verificar()
+        advanceUntilIdle()
+
+        viewModel.registrarEntrada()
+        advanceUntilIdle()
+
+        assertEquals(Asistencia.SYNCED, guardadas.single().syncState)
+        assertEquals(0, viewModel.uiState.value.pendientes)
     }
 
     @Test

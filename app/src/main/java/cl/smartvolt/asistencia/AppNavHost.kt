@@ -98,6 +98,8 @@ fun AppNavHost() {
                             withTimeoutOrNull(5_000) {
                                 runCatching { Contenedor.auth.logout() }
                             }
+                            // Borra la copia local para que otro usuario no vea estos datos.
+                            runCatching { Contenedor.repositorio.limpiarCache() }
                             Sesion.cerrar()
                             nav.navigate(RUTA_LOGIN) {
                                 popUpTo(RUTA_PRINCIPAL) { inclusive = true }

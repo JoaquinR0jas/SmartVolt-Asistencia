@@ -14,8 +14,8 @@ fun mensajeDeRed(error: Throwable): String = when (error) {
     is IOException -> "No se pudo conectar con el servidor. Revisa tu red e intenta de nuevo."
 
     is HttpException -> when (error.code()) {
-        401 -> "El correo o la clave no son correctos."
-        403 -> "No tienes permisos para esta acción."
+        401 -> "Sesión expirada. Vuelve a iniciar sesión."
+        403 -> "No tienes permiso para esta acción."
         404 -> "El servidor no encontró la información solicitada."
         409 -> "El registro ya existe en el servidor."
         else -> "El servidor respondió con un error (${error.code()}). Intenta de nuevo."

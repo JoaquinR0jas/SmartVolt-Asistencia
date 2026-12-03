@@ -36,7 +36,7 @@ class ReporteViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio)
 
-    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
+    private val siteId = Sesion.usuario?.faenaId.orEmpty()
 
     private val _uiState = MutableStateFlow(ReporteUiState())
     val uiState: StateFlow<ReporteUiState> = _uiState.asStateFlow()
@@ -45,16 +45,20 @@ class ReporteViewModel(
         cargar()
     }
 
-    // Cambia al mes anterior y recalcula
+    // Cambia al mes anterior y limpia el reporte anterior mientras carga
     fun mesAnterior() {
-        _uiState.update { it.copy(mes = it.mes.minusMonths(1)) }
+        _uiState.update {
+            it.copy(mes = it.mes.minusMonths(1), reporte = null, cargando = true)
+        }
         cargar()
     }
 
     // Avanza un mes solo si no pasa del mes actual
     fun mesSiguiente() {
         if (_uiState.value.mes >= YearMonth.now()) return
-        _uiState.update { it.copy(mes = it.mes.plusMonths(1)) }
+        _uiState.update {
+            it.copy(mes = it.mes.plusMonths(1), reporte = null, cargando = true)
+        }
         cargar()
     }
 
@@ -67,7 +71,7 @@ class ReporteViewModel(
             try {
                 val asistencias = repositorio.listarAsistencias(siteId = siteId, workerId = null)
                 val solicitudes = repositorio.listarSolicitudes(siteId = siteId, workerId = null)
-                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                val faena = repositorio.obtenerFaena(siteId)
                 val usuarios = runCatching { repositorio.listarUsuarios() }
                     .getOrDefault(emptyList())
                 val nombres = usuarios.associate { it.id to it.nombre }
@@ -84,7 +88,7 @@ class ReporteViewModel(
                         it.copy(
                             reporte = reporte,
                             cargando = false,
-                            siteName = faena.name,
+                            siteName = faena?.name ?: "Faena no configurada",
                             deCache = repositorio.leyoDeCache(),
                             error = null
                         )

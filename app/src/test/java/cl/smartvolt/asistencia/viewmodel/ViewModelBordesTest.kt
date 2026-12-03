@@ -103,7 +103,7 @@ class ViewModelBordesTest {
     }
 
     @Test
-    fun `el reporte sin faena usa el nombre por defecto`() = runTest {
+    fun `el reporte sin faena avisa que no esta configurada`() = runTest {
         coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
         coEvery { repositorio.listarSolicitudes(any(), any()) } returns emptyList()
         coEvery { repositorio.obtenerFaena(any()) } returns null
@@ -112,7 +112,7 @@ class ViewModelBordesTest {
         val viewModel = ReporteViewModel(repositorio)
         advanceUntilIdle()
 
-        assertEquals("Faena Andes", viewModel.uiState.value.siteName)
+        assertEquals("Faena no configurada", viewModel.uiState.value.siteName)
     }
 
     @Test

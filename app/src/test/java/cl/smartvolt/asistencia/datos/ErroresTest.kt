@@ -30,8 +30,8 @@ class ErroresTest {
 
     @Test
     fun `los codigos http tienen mensajes propios`() {
-        assertTrue(mensajeDeRed(http(401)).contains("correo o la clave"))
-        assertTrue(mensajeDeRed(http(403)).contains("permisos"))
+        assertTrue(mensajeDeRed(http(401)).contains("Sesión expirada"))
+        assertTrue(mensajeDeRed(http(403)).contains("No tienes permiso"))
         assertTrue(mensajeDeRed(http(404)).contains("no encontró"))
         assertTrue(mensajeDeRed(http(409)).contains("ya existe"))
         assertTrue(mensajeDeRed(http(418)).contains("418"))

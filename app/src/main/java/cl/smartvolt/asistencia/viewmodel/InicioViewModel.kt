@@ -32,6 +32,7 @@ data class InicioUiState(
     val jornada: Jornada = Jornada(),
     val pendientes: Int = 0,
     val clima: Clima? = null,
+    val climaCargando: Boolean = false,
     val climaError: String? = null,
     val deCache: Boolean = false,
     val error: String? = null
@@ -66,9 +67,6 @@ class InicioViewModel(
             try {
                 val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
                 val marcas = repositorio.listarAsistencias(siteId = null, workerId = workerId)
-                val clima = runCatching {
-                    climaRepositorio.obtener(faena.latitude, faena.longitude)
-                }.getOrNull()
                 _uiState.update {
                     it.copy(
                         cargando = false,
@@ -77,22 +75,37 @@ class InicioViewModel(
                         pendientes = marcas.count { marca ->
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
-                        clima = clima,
-                        climaError = if (clima == null) {
-                            "No se pudo cargar el clima."
-                        } else {
-                            null
-                        },
+                        clima = null,
+                        climaCargando = true,
+                        climaError = null,
                         deCache = repositorio.leyoDeCache(),
                         error = null
                     )
                 }
+                // El clima se pide aparte para no bloquear la pantalla.
+                cargarClima(faena.latitude, faena.longitude)
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(cargando = false, climaCargando = false, error = mensajeDeRed(error))
                 }
+            }
+        }
+    }
+
+    // Carga el clima en su propia corrutina y actualiza solo esa tarjeta.
+    private fun cargarClima(latitud: Double, longitud: Double) {
+        viewModelScope.launch {
+            val clima = runCatching {
+                climaRepositorio.obtener(latitud, longitud)
+            }.getOrNull()
+            _uiState.update {
+                it.copy(
+                    clima = clima,
+                    climaCargando = false,
+                    climaError = if (clima == null) "No se pudo cargar el clima." else null
+                )
             }
         }
     }

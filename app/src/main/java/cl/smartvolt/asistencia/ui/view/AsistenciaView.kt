@@ -134,7 +134,8 @@ fun AsistenciaView(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Asistencia",
-                    subtitle = "${Sesion.usuario?.rol?.etiqueta ?: "Faena"} - ${estado.faena.name}",
+                    subtitle = "${Sesion.usuario?.rol?.etiqueta ?: "Faena"} - " +
+                        "${estado.faena?.name ?: "Faena no configurada"}",
                     trailing = {
                         IconButton(onClick = viewModel::cargar) {
                             Icon(
@@ -249,21 +250,35 @@ fun AsistenciaView(
                         // DATOS DE LA FAENA
                         SectionLabel(text = "Faena")
                         Spacer(Modifier.height(4.dp))
+                        val faena = estado.faena
                         Text(
-                            text = estado.faena.name,
-                            style = MaterialTheme.typography.titleMedium
+                            text = faena?.name ?: "Faena no configurada",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (faena == null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
                         )
-                        Text(
-                            text = estado.faena.address,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Radio ${estado.faena.radiusMeters} m",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (faena == null) {
+                            Text(
+                                text = "Pide al administrador que configure la faena para poder marcar.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else {
+                            Text(
+                                text = faena.address,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Radio ${faena.radiusMeters} m",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -466,21 +481,21 @@ fun AsistenciaView(
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Sincronización",
+                                text = "Registros",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = if (estado.pendientes == 0) {
-                                    "Sin registros pendientes."
+                                    "Marcas guardadas en el servidor."
                                 } else {
-                                    "Registros pendientes: ${estado.pendientes}."
+                                    "Marcas locales: ${estado.pendientes}."
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
                         StatusPill(
-                            text = if (estado.pendientes == 0) "Al día" else "Pendiente",
+                            text = if (estado.pendientes == 0) "Guardada" else "Local",
                             tone = if (estado.pendientes == 0) StatusTone.OK else StatusTone.WARNING
                         )
                     }

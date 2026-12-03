@@ -422,7 +422,14 @@ private fun AdministrarSolicitudes(
                 }
                 if (!mensaje.isNullOrBlank()) {
                     Spacer(Modifier.height(10.dp))
-                    Text(mensaje, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = mensaje,
+                        color = if (mensaje.startsWith("No se pudo")) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
                 }
 
                 Spacer(Modifier.height(18.dp))

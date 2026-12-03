@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.datos.ApiCliente
+import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.ui.components.SmartVoltMark
 import cl.smartvolt.asistencia.util.Servidor
@@ -73,6 +75,7 @@ fun LoginView(
     // Estado del formulario
     val estado by loginViewModel.uiState.collectAsState()
     var mostrarServidor by remember { mutableStateOf(false) }
+    var servidorActual by remember { mutableStateOf(Servidor.baseUrl()) }
 
     // La navegación avanza cuando el backend confirma las credenciales.
     LaunchedEffect(estado.sesionIniciada) {
@@ -84,6 +87,7 @@ fun LoginView(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .imePadding()
                 .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -251,7 +255,7 @@ fun LoginView(
                 TextButton(onClick = { mostrarServidor = true }) {
                     Icon(Icons.Outlined.Dns, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Servidor: ${Servidor.baseUrl()}")
+                    Text("Servidor: $servidorActual")
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -259,18 +263,49 @@ fun LoginView(
     }
 
     if (mostrarServidor) {
-        DialogoServidor(onCerrar = { mostrarServidor = false })
+        DialogoServidor(
+            onCerrar = { mostrarServidor = false },
+            onGuardado = { servidorActual = it }
+        )
     }
 }
 
 @Composable
 // Diálogo para editar, probar y guardar la URL del backend SmartVolt.
-private fun DialogoServidor(onCerrar: () -> Unit) {
+private fun DialogoServidor(
+    onCerrar: () -> Unit,
+    onGuardado: (String) -> Unit
+) {
     var url by remember { mutableStateOf(Servidor.baseUrl()) }
     var probando by remember { mutableStateOf(false) }
     var resultado by remember { mutableStateOf("") }
     var esError by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
+
+    // Prueba la URL validada antes de consultar el servidor.
+    fun probarConexion() {
+        if (probando) return
+        val error = Servidor.validar(url)
+        if (error != null) {
+            resultado = error
+            esError = true
+            return
+        }
+        probando = true
+        resultado = ""
+        alcance.launch {
+            try {
+                val salud = ApiCliente.crear(url, reescribirServidor = false).salud()
+                resultado = "Conexión OK (${salud.status})."
+                esError = false
+            } catch (error: Exception) {
+                resultado = mensajeDeRed(error)
+                esError = true
+            } finally {
+                probando = false
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onCerrar,
@@ -311,8 +346,18 @@ private fun DialogoServidor(onCerrar: () -> Unit) {
         confirmButton = {
             TextButton(
                 onClick = {
+                    val error = Servidor.validar(url)
+                    if (error != null) {
+                        resultado = error
+                        esError = true
+                        return@TextButton
+                    }
                     val guardada = Servidor.guardar(url)
-                    url = guardada
+                    // Al cambiar de servidor se borra la caché del anterior.
+                    alcance.launch {
+                        runCatching { Contenedor.repositorio.limpiarCache() }
+                    }
+                    onGuardado(guardada)
                     onCerrar()
                 }
             ) {
@@ -322,23 +367,7 @@ private fun DialogoServidor(onCerrar: () -> Unit) {
         dismissButton = {
             Row {
                 OutlinedButton(
-                    onClick = {
-                        if (probando) return@OutlinedButton
-                        probando = true
-                        resultado = ""
-                        alcance.launch {
-                            try {
-                                val salud = ApiCliente.crear(url, reescribirServidor = false).salud()
-                                resultado = "Conexión OK (${salud.status})."
-                                esError = false
-                            } catch (error: Exception) {
-                                resultado = mensajeDeRed(error)
-                                esError = true
-                            } finally {
-                                probando = false
-                            }
-                        }
-                    },
+                    onClick = { probarConexion() },
                     enabled = !probando
                 ) {
                     Text(if (probando) "Probando..." else "Probar")

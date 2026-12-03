@@ -8,7 +8,6 @@ import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
-import cl.smartvolt.asistencia.modelo.faenaPorDefecto
 import cl.smartvolt.asistencia.util.Baliza
 import cl.smartvolt.asistencia.util.EstadoBaliza
 import cl.smartvolt.asistencia.util.EstadoPermiso
@@ -36,7 +35,7 @@ data class AsistenciaUiState(
     val permiso: EstadoPermiso = EstadoPermiso.NO_SOLICITADO,
     val ubicacion: ResultadoUbicacion? = null,
     val baliza: ResultadoBaliza? = null,
-    val faena: Faena = faenaPorDefecto(),
+    val faena: Faena? = null,
     val distanciaMetros: Double? = null,
     val verificando: Boolean = false,
     val guardando: Boolean = false,
@@ -49,10 +48,15 @@ data class AsistenciaUiState(
     val error: String? = null
 ) {
     val dentroDeFaena: Boolean
-        get() = distanciaMetros == null || distanciaMetros <= faena.radiusMeters
+        get() {
+            val actual = faena ?: return false
+            val distancia = distanciaMetros ?: return true
+            return distancia <= actual.radiusMeters
+        }
 
     val puedeRegistrar: Boolean
-        get() = ubicacion?.estado == EstadoUbicacion.LISTA &&
+        get() = faena != null &&
+            ubicacion?.estado == EstadoUbicacion.LISTA &&
             baliza?.estado == EstadoBaliza.ENCONTRADA &&
             dentroDeFaena
 
@@ -70,14 +74,16 @@ data class AsistenciaUiState(
                     } else {
                         "Ubicación lista."
                     }
+                    val actual = faena
                     val distancia = distanciaMetros
-                    if (distancia == null) {
-                        "$base Sin referencia de la faena."
-                    } else if (distancia <= faena.radiusMeters) {
-                        "$base Estás dentro de ${faena.name} (${distancia.roundToInt()} m del centro)."
-                    } else {
-                        "$base Estás fuera de ${faena.name} (${distancia.roundToInt()} m del centro, " +
-                            "radio ${faena.radiusMeters} m)."
+                    when {
+                        actual == null -> "$base La faena no está configurada."
+                        distancia == null -> "$base Sin referencia de la faena."
+                        distancia <= actual.radiusMeters ->
+                            "$base Estás dentro de ${actual.name} (${distancia.roundToInt()} m del centro)."
+                        else ->
+                            "$base Estás fuera de ${actual.name} (${distancia.roundToInt()} m del centro, " +
+                                "radio ${actual.radiusMeters} m)."
                     }
                 }
                 EstadoUbicacion.SIN_PERMISO -> "Falta el permiso de ubicación."
@@ -116,7 +122,7 @@ class AsistenciaViewModel(
     constructor(application: Application) : this(application, Contenedor.repositorio)
 
     private val workerId = Sesion.usuario?.id ?: Asistencia.WORKER_ID
-    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
+    private val siteId = Sesion.usuario?.faenaId.orEmpty()
 
     private val _uiState = MutableStateFlow(AsistenciaUiState())
     val uiState: StateFlow<AsistenciaUiState> = _uiState.asStateFlow()
@@ -131,7 +137,7 @@ class AsistenciaViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
             try {
-                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                val faena = repositorio.obtenerFaena(siteId)
                 val marcas = repositorio.listarAsistencias(siteId = null, workerId = workerId)
                 _uiState.update {
                     it.copy(
@@ -189,8 +195,9 @@ class AsistenciaViewModel(
                 val escaneoPendiente = async { baliza.escanear() }
                 val lectura = lecturaPendiente.await()
                 val escaneo = escaneoPendiente.await()
-                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
-                val distancia = if (lectura.estado == EstadoUbicacion.LISTA &&
+                val faena = repositorio.obtenerFaena(siteId)
+                val distancia = if (faena != null &&
+                    lectura.estado == EstadoUbicacion.LISTA &&
                     lectura.latitude != null && lectura.longitude != null
                 ) {
                     Geocerca.distanciaMetros(
@@ -277,7 +284,8 @@ class AsistenciaViewModel(
                     beaconId = escaneo.beaconId,
                     rssi = escaneo.rssi,
                     mockSignal = lectura.simulada,
-                    syncState = Asistencia.PENDING_SYNC
+                    // Se guarda como sincronizada: el POST se hace antes de llegar a la caché.
+                    syncState = Asistencia.SYNCED
                 )
                 repositorio.guardarAsistencia(marca)
 
@@ -291,18 +299,20 @@ class AsistenciaViewModel(
                 _uiState.update {
                     it.copy(
                         ultimaMarca = marca,
+                        error = null,
                         mensaje = "$nombre registrada a las ${Fechas.hora(marca.timestampMillis)}. " +
-                            "Guardada en este dispositivo y pendiente de sincronización."
+                            "Guardada en el servidor."
                     )
                 }
-                // Refresca la jornada y los pendientes con lo que quedó en el servidor.
+                // Refresca la jornada y las marcas con lo que quedó en el servidor.
                 cargar()
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (error: Exception) {
+                // El error va en la tarjeta roja; no se guarda nada en la caché.
                 _uiState.update {
                     it.copy(
-                        mensaje = "No se pudo guardar la marca. Intenta de nuevo.",
+                        mensaje = null,
                         error = mensajeDeRed(error)
                     )
                 }
@@ -314,6 +324,8 @@ class AsistenciaViewModel(
 
     // Explica por que todavia no se puede marcar
     private fun motivoParaNoRegistrar(estado: AsistenciaUiState): String {
+        val faena = estado.faena
+            ?: return "Faena no configurada. Pide al administrador que configure la faena."
         if (estado.ubicacion?.estado != EstadoUbicacion.LISTA) {
             return "Primero verifica la presencia: se necesita una lectura de ubicación."
         }
@@ -321,9 +333,9 @@ class AsistenciaViewModel(
             return "Primero verifica la presencia: se necesita detectar la baliza."
         }
         val distancia = estado.distanciaMetros
-        if (distancia != null && distancia > estado.faena.radiusMeters) {
+        if (distancia != null && distancia > faena.radiusMeters) {
             return "No puedes registrar: estás a ${distancia.roundToInt()} m del centro de " +
-                "${estado.faena.name}. El radio permitido es de ${estado.faena.radiusMeters} m."
+                "${faena.name}. El radio permitido es de ${faena.radiusMeters} m."
         }
         return "No se puede registrar la marca en este momento."
     }

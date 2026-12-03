@@ -16,16 +16,20 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import retrofit2.HttpException
+import retrofit2.Response
 
 // Pruebas de la caché Room: lectura remota, respaldo local y escritura.
 @RunWith(RobolectricTestRunner::class)
@@ -214,5 +218,58 @@ class RepositorioConCacheTest {
 
         assertEquals(1, repositorio.listarAsistencias(null, "OBR-1").size)
         assertEquals(1, repositorio.listarAsistencias("FAENA-DEMO-01", "OBR-2").size)
+    }
+
+    @Test
+    fun `limpiar cache borra todos los datos de room`() = runTest {
+        coEvery { remoto.obtenerFaena(any()) } returns faena
+        coEvery { remoto.listarAsistencias(any(), any()) } returns listOf(asistencia)
+        coEvery { remoto.listarSolicitudes(any(), any()) } returns listOf(solicitud)
+        coEvery { remoto.listarUsuarios(any(), any()) } returns listOf(capataz, obrero)
+        repositorio.obtenerFaena("FAENA-DEMO-01")
+        repositorio.listarAsistencias("FAENA-DEMO-01", null)
+        repositorio.listarSolicitudes("FAENA-DEMO-01", null)
+        repositorio.listarUsuarios()
+
+        repositorio.limpiarCache()
+
+        assertNull(db.faenaDao().obtener("FAENA-DEMO-01"))
+        assertTrue(db.asistenciaDao().listar(null, null).isEmpty())
+        assertTrue(db.solicitudDao().listar(null, null).isEmpty())
+        assertTrue(db.usuarioDao().listar().isEmpty())
+    }
+
+    @Test
+    fun `un 401 o 403 no cae a la cache`() = runTest {
+        coEvery { remoto.obtenerFaena(any()) } returns faena
+        repositorio.obtenerFaena("FAENA-DEMO-01")
+
+        listOf(401, 403).forEach { codigo ->
+            val error = HttpException(Response.error<Any>(codigo, "{}".toResponseBody()))
+            coEvery { remoto.obtenerFaena(any()) } throws error
+            try {
+                repositorio.obtenerFaena("FAENA-DEMO-01")
+                fail("Debía propagar el error $codigo")
+            } catch (esperado: HttpException) {
+                assertEquals(codigo, esperado.code())
+            }
+            assertFalse(repositorio.usandoCache.value)
+        }
+    }
+
+    @Test
+    fun `una lista remota reemplaza la copia anterior`() = runTest {
+        coEvery { remoto.listarAsistencias(any(), any()) } returns listOf(
+            asistencia,
+            asistencia.copy(id = "A-2")
+        )
+        repositorio.listarAsistencias("FAENA-DEMO-01", null)
+        assertEquals(2, db.asistenciaDao().listar(null, null).size)
+
+        // El servidor ya no devuelve A-2: no debe quedar en la caché.
+        coEvery { remoto.listarAsistencias(any(), any()) } returns listOf(asistencia)
+        repositorio.listarAsistencias("FAENA-DEMO-01", null)
+
+        assertEquals(1, db.asistenciaDao().listar(null, null).size)
     }
 }

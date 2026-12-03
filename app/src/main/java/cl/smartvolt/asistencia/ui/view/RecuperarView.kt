@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,7 @@ fun RecuperarView(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .imePadding()
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -123,8 +125,9 @@ fun RecuperarView(
                     }
                 }
 
-                // MENSAJE DE ERROR
-                if (estado.mensaje.isNotEmpty() && estado.claveTemporal == null) {
+                // MENSAJE DE ERROR O AVISO GENÉRICO
+                val clave = estado.claveTemporal?.takeIf { it.isNotBlank() }
+                if (estado.mensaje.isNotEmpty() && clave == null) {
                     Spacer(Modifier.height(14.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -138,7 +141,14 @@ fun RecuperarView(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.ErrorOutline, contentDescription = null)
+                            Icon(
+                                imageVector = if (estado.mensajeEsError) {
+                                    Icons.Outlined.ErrorOutline
+                                } else {
+                                    Icons.Outlined.LockReset
+                                },
+                                contentDescription = null
+                            )
                             Spacer(Modifier.width(8.dp))
                             Text(estado.mensaje, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -146,7 +156,6 @@ fun RecuperarView(
                 }
 
                 // CLAVE TEMPORAL
-                val clave = estado.claveTemporal
                 if (clave != null) {
                     Spacer(Modifier.height(16.dp))
                     Card(

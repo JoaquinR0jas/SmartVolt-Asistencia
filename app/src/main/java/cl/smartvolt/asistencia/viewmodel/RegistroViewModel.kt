@@ -90,6 +90,8 @@ class RegistroViewModel(
                     correo = estado.correo.trim(),
                     clave = estado.clave
                 )
+                // Un usuario nuevo no debe ver la caché de una sesión anterior.
+                runCatching { Contenedor.repositorio.limpiarCache() }
                 Sesion.iniciar(respuesta.usuario, respuesta.token)
                 _uiState.update {
                     it.copy(

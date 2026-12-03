@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.ReportDay
 import cl.smartvolt.asistencia.modelo.ReportWorker
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.formatDuration
 import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MensajeError
@@ -59,17 +61,22 @@ import cl.smartvolt.asistencia.viewmodel.ReporteViewModel
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 // Muestra el reporte mensual y permite exportarlo
 fun ReporteView(
     siteName: String,
+    rol: Rol,
     onVolver: () -> Unit,
     viewModel: ReporteViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
     val nombreFaena = estado.siteName.ifBlank { siteName }
     val context = LocalContext.current
+    val alcance = rememberCoroutineScope()
     var csvPendiente by remember { mutableStateOf<String?>(null) }
 
     // Selector de archivo para guardar el CSV
@@ -123,7 +130,7 @@ fun ReporteView(
             // ENCABEZADO
             SmartVoltTopBar(
                 title = "Registro del mes",
-                subtitle = "Administración - $nombreFaena",
+                subtitle = "${if (rol == Rol.SUPERVISOR) "Supervisión" else rol.etiqueta} - $nombreFaena",
                 onBack = onVolver,
                 trailing = {
                     IconButton(onClick = viewModel::cargar) {
@@ -209,11 +216,17 @@ fun ReporteView(
                 // BOTON PDF
                 OutlinedButton(
                     onClick = {
-                        pdfPendiente = ReportePdf.construir(
-                            report = reporte,
-                            siteName = nombreFaena
-                        )
-                        guardarPdf.launch(ReportePdf.nombreArchivo(reporte.month))
+                        // El PDF se arma fuera del hilo principal.
+                        alcance.launch {
+                            val bytes = withContext(Dispatchers.IO) {
+                                ReportePdf.construir(
+                                    report = reporte,
+                                    siteName = nombreFaena
+                                )
+                            }
+                            pdfPendiente = bytes
+                            guardarPdf.launch(ReportePdf.nombreArchivo(reporte.month))
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -306,9 +319,12 @@ private fun ResumenMes(reporte: MonthlyReport) {
             }
             if (reporte.workersWithoutCheckOut > 0) {
                 Spacer(Modifier.height(8.dp))
+                val cantidad = reporte.workersWithoutCheckOut
                 Text(
-                    text = "Hay ${reporte.workersWithoutCheckOut} trabajador(es) con una entrada " +
-                        "sin salida. Esas horas no se suman hasta completar la jornada.",
+                    text = "Hay $cantidad " +
+                        (if (cantidad == 1) "trabajador" else "trabajadores") +
+                        " con una entrada sin salida. Esas horas no se suman hasta " +
+                        "completar la jornada.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -368,7 +384,8 @@ private fun TarjetaTrabajador(trabajador: ReportWorker) {
             Text(
                 text = "Asistencia ${formatDuration(trabajador.attendanceMinutes)} - " +
                     "Extra ${formatDuration(trabajador.overtimeMinutes)} - " +
-                    "${trabajador.daysWorked} día(s)",
+                    "${trabajador.daysWorked} " +
+                    (if (trabajador.daysWorked == 1) "día" else "días"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

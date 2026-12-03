@@ -145,4 +145,28 @@ class PanelViewModelTest {
         assertFalse(viewModel.uiState.value.cargando)
         assertNotNull(viewModel.uiState.value.error)
     }
+
+    @Test
+    fun `el capataz obtiene los nombres desde su cuadrilla`() = runTest {
+        Sesion.iniciar(
+            Usuario(
+                id = "CAP-1",
+                nombre = "Rodrigo",
+                correo = "cap@smartvolt.cl",
+                rol = Rol.CAPATAZ,
+                faenaId = "FAENA-DEMO-01"
+            ),
+            "token"
+        )
+        coEvery { repositorio.obtenerFaena(any()) } returns faena
+        coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
+        coEvery { repositorio.listarCuadrilla("CAP-1") } returns listOf(
+            Usuario("OBR-1", "Camila", "c@x.cl", Rol.OBRERO, "FAENA-DEMO-01", "CAP-1")
+        )
+
+        val viewModel = PanelViewModel(repositorio)
+        advanceUntilIdle()
+
+        assertEquals("Camila", viewModel.uiState.value.nombres["OBR-1"])
+    }
 }
