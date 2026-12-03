@@ -153,4 +153,11 @@ class FechasTest {
 
         assertTrue(jornada.completa)
     }
+
+    @Test
+    fun `hora del clima muestra la hora o el texto original`() {
+        assertTrue(Fechas.horaClima("").isEmpty())
+        assertTrue(Fechas.horaClima("2026-12-03T10:30") == "10:30")
+        assertTrue(Fechas.horaClima("sin hora") == "sin hora")
+    }
 }

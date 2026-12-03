@@ -80,6 +80,7 @@ class ServidorTest {
         assertNull(Servidor.validar("10.0.2.2:8080"))
         assertNotNull(Servidor.validar("http://exa mple cl"))
         assertNotNull(Servidor.validar("ftp://archivos.cl"))
+        assertNull(Servidor.validar("   "))
     }
 
     @Test

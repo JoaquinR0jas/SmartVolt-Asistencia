@@ -112,4 +112,16 @@ class InicioViewModelTest {
         assertEquals("No se pudo cargar el clima.", estado.climaError)
         assertNull(estado.error)
     }
+
+    @Test
+    fun `si la faena no existe usa la faena por defecto`() = runTest {
+        coEvery { repositorio.obtenerFaena(any()) } returns null
+        coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
+        coEvery { climaRepositorio.obtener(any(), any()) } returns clima
+
+        val viewModel = InicioViewModel(repositorio, climaRepositorio)
+        advanceUntilIdle()
+
+        assertEquals("Faena Andes", viewModel.uiState.value.faena.name)
+    }
 }

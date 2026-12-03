@@ -12,6 +12,7 @@ import io.mockk.mockk
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -168,5 +169,73 @@ class PanelViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Camila", viewModel.uiState.value.nombres["OBR-1"])
+    }
+
+    @Test
+    fun `el capataz sin id no pide cuadrilla`() = runTest {
+        Sesion.iniciar(
+            Usuario(
+                id = "",
+                nombre = "Rodrigo",
+                correo = "cap@smartvolt.cl",
+                rol = Rol.CAPATAZ,
+                faenaId = "FAENA-DEMO-01"
+            ),
+            "token"
+        )
+        coEvery { repositorio.obtenerFaena(any()) } returns faena
+        coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
+
+        val viewModel = PanelViewModel(repositorio)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.nombres.isEmpty())
+    }
+
+    @Test
+    fun `si falla la cuadrilla igual muestra el panel`() = runTest {
+        Sesion.iniciar(
+            Usuario(
+                id = "CAP-1",
+                nombre = "Rodrigo",
+                correo = "cap@smartvolt.cl",
+                rol = Rol.CAPATAZ,
+                faenaId = "FAENA-DEMO-01"
+            ),
+            "token"
+        )
+        coEvery { repositorio.obtenerFaena(any()) } returns faena
+        coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
+        coEvery { repositorio.listarCuadrilla("CAP-1") } throws IOException("sin red")
+
+        val viewModel = PanelViewModel(repositorio)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.nombres.isEmpty())
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `sin sesion el panel sigue cargando`() = runTest {
+        Sesion.cerrar()
+        coEvery { repositorio.obtenerFaena(any()) } returns faena
+        coEvery { repositorio.listarAsistencias(any(), any()) } returns emptyList()
+        coEvery { repositorio.listarUsuarios() } returns emptyList()
+
+        val viewModel = PanelViewModel(repositorio)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.cargando)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `si se cancela la carga no se muestra error de red`() = runTest {
+        coEvery { repositorio.obtenerFaena(any()) } throws CancellationException("cancelado")
+
+        val viewModel = PanelViewModel(repositorio)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.error)
     }
 }

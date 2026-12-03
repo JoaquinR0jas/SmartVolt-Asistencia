@@ -439,10 +439,10 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat jacocoTestReport --no-configuration-cache --console=plain
 ```
 
-- 274 pruebas unitarias (JUnit 4, MockK, Robolectric y Compose UI Test).
+- 292 pruebas unitarias (JUnit 4, MockK, Robolectric y Compose UI Test).
 - JaCoCo mide `viewmodel/`, `datos/`, `modelo/` y `util/`; excluye `ui/`, `MainActivity`,
   `AppNavHost`, `BuildConfig`, `R`, clases generadas por Room/KSP y `ReportePdf`.
-- Resultado: **95,48 % de líneas** y **80,18 % de ramas**.
+- Resultado: **95,35 % de líneas** y **80,0 % de ramas**.
 - Reporte HTML: `app/build/reports/jacoco/jacocoTestReport/html/index.html`.
 
 ## Firma de la entrega

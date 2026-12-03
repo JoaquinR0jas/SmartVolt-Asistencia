@@ -181,7 +181,7 @@ Android y sin permisos de almacenamiento:
 Desde PowerShell:
 
 ```powershell
-.\gradlew.bat testDebugUnitTest                                  # 274 pruebas unitarias
+.\gradlew.bat testDebugUnitTest                                  # 292 pruebas unitarias
 .\gradlew.bat assembleDebug                                      # APK debug
 .\gradlew.bat assembleRelease                                    # APK release firmado
 .\gradlew.bat jacocoTestReport                                   # cobertura HTML/XML
@@ -191,8 +191,8 @@ Desde PowerShell:
 La cobertura queda en `app/build/reports/jacoco/jacocoTestReport/html/index.html`. Se mide solo
 la lógica (`viewmodel/`, `datos/`, `modelo/`, `util/`); se excluyen `ui/`, `MainActivity`,
 `AppNavHost`, `BuildConfig`, `R`, clases generadas por Room/KSP y `ReportePdf`, que depende de
-`PdfDocument` nativo y no corre en JVM. Resultado de la última corrida: **95,48 % de líneas** y
-**80,18 % de ramas**.
+`PdfDocument` nativo y no corre en JVM. Resultado de la última corrida: **95,35 % de líneas** y
+**80,0 % de ramas**.
 
 Para apuntar a un teléfono físico o a producción:
 
