@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import cl.smartvolt.api.dto.FaenaSolicitud;
 import cl.smartvolt.api.modelo.Faena;
 import cl.smartvolt.api.servicio.FaenaServicio;
 
@@ -29,7 +30,7 @@ public class FaenaControlador {
     }
 
     @PutMapping("/{siteId}")
-    public Faena guardar(@PathVariable String siteId, @RequestBody Faena faena) {
+    public Faena guardar(@PathVariable String siteId, @RequestBody FaenaSolicitud faena) {
         return servicio.guardar(siteId, faena);
     }
 }

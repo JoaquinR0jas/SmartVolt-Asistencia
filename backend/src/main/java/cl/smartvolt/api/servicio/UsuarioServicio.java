@@ -37,6 +37,8 @@ public class UsuarioServicio {
     private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final String MENSAJE_RECUPERACION =
             "Si el correo esta registrado, se genero una clave temporal.";
+    private static final String MENSAJE_ULTIMO_ADMIN =
+            "No se puede desactivar ni cambiar el rol del ultimo administrador activo";
     private static final char[] ALFABETO_TEMPORAL =
             "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
     private static final int LARGO_CLAVE_TEMPORAL = 10;
@@ -107,6 +109,11 @@ public class UsuarioServicio {
         }
 
         UsuarioCuenta actual = encontrada.get();
+        if (actual.rol() == Rol.ADMIN) {
+            // El administrador de demo no expone ni cambia su clave.
+            return new RecuperacionRespuesta(MENSAJE_RECUPERACION, "");
+        }
+
         String claveTemporal = generarClaveTemporal();
         UsuarioCuenta actualizada = new UsuarioCuenta(
                 actual.id(),
@@ -226,6 +233,13 @@ public class UsuarioServicio {
             }
         }
 
+        boolean nuevoActivo = solicitud.activo() == null ? actual.activo() : solicitud.activo();
+        boolean quitaAdmin = actual.rol() == Rol.ADMIN && actual.activo()
+                && (rol != Rol.ADMIN || !nuevoActivo);
+        if (quitaAdmin && repositorio.contarAdminsActivos() <= 1) {
+            throw new Conflicto(MENSAJE_ULTIMO_ADMIN);
+        }
+
         String nombre = solicitud.nombre() == null
                 ? actual.nombre()
                 : validarNombre(solicitud.nombre());
@@ -267,7 +281,7 @@ public class UsuarioServicio {
                 rol,
                 actual.faenaId(),
                 capatazId,
-                solicitud.activo() == null ? actual.activo() : solicitud.activo(),
+                nuevoActivo,
                 actual.creadoMillis()
         );
         repositorio.actualizar(actualizado);
@@ -279,6 +293,9 @@ public class UsuarioServicio {
                 .orElseThrow(() -> new RecursoNoEncontrado("El usuario no existe"));
         if (!actual.activo()) {
             return actual.aUsuario();
+        }
+        if (actual.rol() == Rol.ADMIN && repositorio.contarAdminsActivos() <= 1) {
+            throw new Conflicto(MENSAJE_ULTIMO_ADMIN);
         }
 
         UsuarioCuenta desactivado = new UsuarioCuenta(
@@ -373,6 +390,9 @@ public class UsuarioServicio {
                 .orElseThrow(() -> new DatosInvalidos("El capataz indicado no existe"));
         if (capataz.rol() != Rol.CAPATAZ) {
             throw new DatosInvalidos("El capataz indicado no tiene rol CAPATAZ");
+        }
+        if (!capataz.activo()) {
+            throw new DatosInvalidos("El capataz indicado no esta activo");
         }
         return capataz.id();
     }

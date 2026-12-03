@@ -86,6 +86,13 @@ public class UsuarioRepositorio {
                 .toList();
     }
 
+    public int contarAdminsActivos() {
+        Integer cantidad = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM usuarios WHERE rol = 'ADMIN' AND activo = 1",
+                Integer.class);
+        return cantidad == null ? 0 : cantidad;
+    }
+
     public void insertar(UsuarioCuenta usuario) {
         jdbc.update("""
                 INSERT INTO usuarios
