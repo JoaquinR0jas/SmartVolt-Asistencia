@@ -59,6 +59,17 @@ public class AutenticacionServicio {
             throw new NoAutorizado(ERROR_CREDENCIALES);
         }
 
+        return abrirSesion(cuenta);
+    }
+
+    /**
+     * Crea un token para una cuenta ya validada. Se usa en login y al terminar
+     * el registro publico, para que la app quede con sesion iniciada.
+     */
+    public LoginRespuesta abrirSesion(UsuarioCuenta cuenta) {
+        if (cuenta == null) {
+            throw new NoAutorizado(ERROR_CREDENCIALES);
+        }
         limpiarSesionesExpiradas();
         String token = UUID.randomUUID().toString();
         sesiones.put(token, new Sesion(cuenta.id(), System.currentTimeMillis() + duracionMillis));

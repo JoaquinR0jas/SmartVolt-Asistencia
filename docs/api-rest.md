@@ -2,7 +2,22 @@
 
 Microservicio en Java con Spring Boot y SQLite. Se levanta con Docker Compose y expone
 la API en el puerto 8080. La app Android consume esta API con Retrofit. El backend valida
-el login y administra usuarios y cuadrillas; el cálculo del reporte se hace en el teléfono.
+el login, permite registrarse y recuperar la clave, administra usuarios y cuadrillas y
+responde consultas de solo lectura para el rol SUPERVISOR; el cálculo del reporte se hace
+en el teléfono.
+
+## Roles
+
+| Rol | Alcance en el backend |
+|---|---|
+| `ADMIN` | Acceso total: crea, edita y da de baja usuarios; consulta usuarios y cuadrillas. |
+| `SUPERVISOR` | Solo lectura: lista usuarios y consulta cualquier cuadrilla. No crea, edita ni da de baja usuarios. |
+| `CAPATAZ` | Consulta su propia cuadrilla. No administra usuarios. |
+| `OBRERO` | Registra asistencias y consulta sus datos. No administra usuarios. |
+
+El registro público siempre crea un `OBRERO`. El panel y el reporte son pantallas de la app;
+el backend solo aporta los datos de usuarios y cuadrillas que esas pantallas necesitan.
+Editar la faena (`PUT /api/faenas/{siteId}`) sigue restringido al `ADMIN` en la app.
 
 ## Direcciones
 
@@ -21,6 +36,19 @@ el login y administra usuarios y cuadrillas; el cálculo del reporte se hace en 
 
 ```json
 { "status": "ok" }
+```
+
+`GET /api/health/db`
+
+Diagnóstico de la base SQLite, pensado para verificar Render. Devuelve la ruta real del
+archivo, si la tabla `usuarios` existe y cuántas filas tiene. No expone claves ni hashes.
+
+```json
+{
+  "ruta": "/tmp/smartvolt-usuarios.db",
+  "tablaUsuarios": true,
+  "usuarios": 4
+}
 ```
 
 ### Faena
@@ -147,6 +175,68 @@ Respuesta 200:
 
 Con correo o clave incorrectos responde 401 con `{"error": "Correo o clave incorrectos"}`.
 
+`POST /api/auth/registro`
+
+Registro público. El rol siempre es `OBRERO`, la faena se asigna automáticamente y la
+respuesta incluye un token listo para usar.
+
+```json
+{ "nombre": "Ana Pérez", "correo": "ana@smartvolt.cl", "clave": "clave123" }
+```
+
+Responde 201:
+
+```json
+{
+  "token": "uuid",
+  "usuario": {
+    "id": "USR-ABC123",
+    "nombre": "Ana Pérez",
+    "correo": "ana@smartvolt.cl",
+    "rol": "OBRERO",
+    "faenaId": "FAENA-DEMO-01",
+    "capatazId": null,
+    "activo": true
+  }
+}
+```
+
+Valida nombre de 3 a 80 caracteres, correo con formato válido, correo único y clave de al
+menos 6 caracteres. Un correo repetido responde 409.
+
+`POST /api/auth/recuperar`
+
+```json
+{ "correo": "ana@smartvolt.cl" }
+```
+
+Genera una clave temporal de 10 caracteres, la guarda con BCrypt y la devuelve para la demo.
+Si el correo no existe o la cuenta está inactiva, responde 200 con el mismo mensaje genérico
+y `claveTemporal` vacía, sin revelar si la cuenta existe:
+
+```json
+{
+  "mensaje": "Si el correo esta registrado, se genero una clave temporal.",
+  "claveTemporal": "K7M2P9QX4T"
+}
+```
+
+`PUT /api/auth/perfil` con `Authorization: Bearer <token>`
+
+Actualiza el propio usuario. `clave` es opcional: si se omite o viene vacía, se conserva la
+actual. Conserva rol, faena, capataz y estado.
+
+```json
+{
+  "nombre": "Ana Pérez",
+  "correo": "ana.nueva@smartvolt.cl",
+  "clave": "nueva1234"
+}
+```
+
+Responde 200 con el usuario actualizado (sin `claveHash`). Valida nombre, correo único y
+clave mínima de 6 caracteres.
+
 `POST /api/auth/logout` con `Authorization: Bearer <token>` invalida el token y responde 204.
 
 `GET /api/auth/me` con `Authorization: Bearer <token>` devuelve el usuario de la sesión.
@@ -158,14 +248,16 @@ Los tokens son UUID y viven en memoria: al reiniciar el backend hay que volver a
 Todas las rutas de usuarios exigen `Authorization: Bearer <token>`. Sin token o con un token
 vencido responden 401; si el rol no corresponde, 403.
 
-`GET /api/usuarios?rol=&capatazId=` (solo ADMIN)
+`GET /api/usuarios?rol=&capatazId=` (ADMIN y SUPERVISOR, solo lectura)
 
-Lista los usuarios. Los filtros `rol` (`ADMIN`, `CAPATAZ`, `OBRERO`) y `capatazId` son
-opcionales y se pueden combinar.
+Lista los usuarios. Los filtros `rol` (`ADMIN`, `SUPERVISOR`, `CAPATAZ`, `OBRERO`) y
+`capatazId` son opcionales y se pueden combinar. El SUPERVISOR puede consultar la lista,
+pero no modificarla.
 
-`GET /api/usuarios/cuadrilla/{capatazId}` (ADMIN o ese mismo CAPATAZ)
+`GET /api/usuarios/cuadrilla/{capatazId}` (ADMIN, SUPERVISOR o ese mismo CAPATAZ)
 
-Devuelve los OBRERO cuyo `capatazId` coincide.
+Devuelve los OBRERO cuyo `capatazId` coincide. El SUPERVISOR puede consultar cualquier
+cuadrilla; un CAPATAZ solo la suya.
 
 `POST /api/usuarios` (solo ADMIN)
 
@@ -179,14 +271,15 @@ Devuelve los OBRERO cuyo `capatazId` coincide.
 }
 ```
 
-Solo permite crear `OBRERO` o `CAPATAZ`. Para un CAPATAZ, `capatazId` debe ser `null`; para un
-OBRERO es obligatorio y debe apuntar a un CAPATAZ existente. Responde 201 con el usuario creado,
-sin clave ni hash.
+Permite crear `OBRERO`, `CAPATAZ` o `SUPERVISOR`; `ADMIN` no se puede crear por esta vía.
+Para un CAPATAZ o SUPERVISOR, `capatazId` debe ser `null`; para un OBRERO es obligatorio y
+debe apuntar a un CAPATAZ existente. Responde 201 con el usuario creado, sin clave ni hash.
 
 `PUT /api/usuarios/{id}` (solo ADMIN)
 
 Actualiza `nombre`, `correo`, `rol`, `capatazId`, `activo` y, opcionalmente, `clave`. Los campos
-nulos conservan el valor actual.
+nulos conservan el valor actual. El rol puede ser `OBRERO`, `CAPATAZ` o `SUPERVISOR`; cambiar a
+`ADMIN` no está permitido por esta vía. Solo un OBRERO puede tener `capatazId`.
 
 `DELETE /api/usuarios/{id}` (solo ADMIN)
 
@@ -276,7 +369,10 @@ copió a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk`.
 
 ## Base de datos
 
-SQLite, archivo `smartvolt.db`. En Docker queda en el volumen `/data`. Las tablas son:
+SQLite, un archivo `.db`. La ruta se configura con `SMARTVOLT_DB_PATH`; por defecto es
+`/tmp/smartvolt-usuarios.db`. En Docker se puede montar un volumen en `/data` y usar
+`/data/smartvolt.db`. Si la ruta configurada no es escribible, el backend cae a
+`/tmp/smartvolt.db` para no romper la API. Las tablas son:
 
 - `faenas`
 - `asistencias`
@@ -284,4 +380,5 @@ SQLite, archivo `smartvolt.db`. En Docker queda en el volumen `/data`. Las tabla
 - `usuarios`
 
 El backend crea las tablas al arrancar y siembra la faena por defecto y el administrador
-inicial si no existen. No se cargan marcas ni solicitudes de ejemplo.
+inicial si no existen. No se cargan marcas ni solicitudes de ejemplo. `GET /api/health/db`
+muestra la ruta realmente usada, si existe la tabla `usuarios` y su conteo.

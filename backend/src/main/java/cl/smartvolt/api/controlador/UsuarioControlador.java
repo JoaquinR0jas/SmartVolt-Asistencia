@@ -23,7 +23,8 @@ import cl.smartvolt.api.servicio.UsuarioServicio;
 
 /**
  * Administracion de usuarios y consulta de cuadrillas.
- * El interceptor ya valido el Bearer; aqui se revisa el rol.
+ * El interceptor ya valido el Bearer; aqui se revisa el rol:
+ * GET lo permite ADMIN y SUPERVISOR; POST, PUT y DELETE solo ADMIN.
  */
 @RestController
 @RequestMapping("/api/usuarios")
@@ -40,7 +41,7 @@ public class UsuarioControlador {
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
             @RequestParam(required = false) String rol,
             @RequestParam(required = false) String capatazId) {
-        servicio.exigirAdmin(actor);
+        servicio.exigirLecturaUsuarios(actor);
         return servicio.listar(rol, capatazId);
     }
 

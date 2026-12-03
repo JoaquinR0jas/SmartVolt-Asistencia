@@ -26,7 +26,8 @@ public class ConfiguracionWeb implements WebMvcConfigurer {
                         "/api/usuarios",
                         "/api/usuarios/**",
                         "/api/auth/me",
-                        "/api/auth/logout"
+                        "/api/auth/logout",
+                        "/api/auth/perfil"
                 );
     }
 }

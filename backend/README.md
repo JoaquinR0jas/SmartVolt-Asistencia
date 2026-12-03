@@ -2,8 +2,13 @@
 
 Microservicio REST en Java 17 con Spring Boot 3.5.7, JdbcTemplate y SQLite. Guarda las
 faenas, las marcas de asistencia, las solicitudes de horas extra y los usuarios que antes
-vivian en Room. Valida el login y administra las cuadrillas; el calculo del reporte sigue
-en la app Android.
+vivian en Room. Valida el login, permite registro publico, recuperacion de clave y edicion
+del perfil, administra las cuadrillas y da lectura de usuarios al rol SUPERVISOR; el calculo
+del reporte sigue en la app Android.
+
+Roles: `ADMIN` administra todo, `SUPERVISOR` solo consulta usuarios y cuadrillas, `CAPATAZ`
+consulta su propia cuadrilla y `OBRERO` registra asistencias. El registro publico siempre crea
+un OBRERO.
 
 El contrato de endpoints y JSON esta en [`../docs/api-rest.md`](../docs/api-rest.md).
 
@@ -27,6 +32,7 @@ backend/
   src/test/java/cl/smartvolt/api/
     ApiTest.java          faenas, asistencias y solicitudes
     UsuarioApiTest.java   login, usuarios y cuadrillas
+    EftApiTest.java       registro, recuperacion, perfil, SUPERVISOR y health/db
   Dockerfile
 ```
 
@@ -34,12 +40,18 @@ No se usa JPA ni Hibernate. `JdbcTemplate` ejecuta el SQL directamente sobre SQL
 
 ## Base de datos
 
-La ruta sale de la variable `DB_PATH`:
+La ruta sale de la variable `SMARTVOLT_DB_PATH`:
 
 | Entorno | Ruta |
 |---|---|
-| Local | `./data/smartvolt.db` (por defecto) |
-| Docker / Render / Railway | `/data/smartvolt.db` |
+| Por defecto | `/tmp/smartvolt-usuarios.db` |
+| Local | `./data/smartvolt.db` si se define explicitamente |
+| Docker / Railway con volumen | `/data/smartvolt.db` |
+| Render free | `/tmp/smartvolt-usuarios.db` (sin disco persistente) |
+
+Si la carpeta o el archivo configurado no son escribibles, el backend cae automaticamente a
+`/tmp/smartvolt.db` para no romper la API. `GET /api/health/db` muestra la ruta realmente
+usada, si existe la tabla `usuarios` y cuantas filas tiene, sin exponer claves.
 
 Al arrancar se crean las tablas `faenas`, `asistencias`, `solicitudes_horas_extra` y
 `usuarios` si no existen. Tambien se siembra la faena `FAENA-DEMO-01` y el administrador
@@ -56,7 +68,7 @@ PowerShell, desde `backend/`:
 
 ```powershell
 $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
-$env:DB_PATH = "./data/smartvolt.db"
+$env:SMARTVOLT_DB_PATH = "./data/smartvolt.db"
 
 .\gradlew.bat test
 .\gradlew.bat bootRun
@@ -83,7 +95,7 @@ Invoke-RestMethod -Method Post http://localhost:8080/api/auth/login `
 
 | Variable | Por defecto | Uso |
 |---|---|---|
-| `DB_PATH` | `./data/smartvolt.db` | Archivo SQLite. En Docker: `/data/smartvolt.db`. |
+| `SMARTVOLT_DB_PATH` | `/tmp/smartvolt-usuarios.db` | Archivo SQLite. En Docker con volumen: `/data/smartvolt.db`. Si no es escribible se usa `/tmp/smartvolt.db`. |
 | `PORT` | `8080` | Puerto HTTP. Render y Railway lo asignan solos. |
 | `ADMIN_NOMBRE` | `Joaquin Rojas` | Nombre del administrador inicial. |
 | `ADMIN_CORREO` | `joaq.rojasl@duocuc.cl` | Correo del administrador inicial. |
@@ -128,6 +140,7 @@ El contenedor usa `eclipse-temurin:17-jdk-alpine` para compilar y
 | Metodo | Ruta | Descripcion |
 |---|---|---|
 | GET | `/api/health` | `{"status":"ok"}` |
+| GET | `/api/health/db` | Ruta SQLite, si existe `usuarios` y su conteo (sin claves) |
 | GET | `/api/faenas/{siteId}` | Faena o 404 |
 | PUT | `/api/faenas/{siteId}` | Crea o reemplaza la faena |
 | GET | `/api/asistencias?siteId=&workerId=` | Marcas, mas recientes primero |
@@ -136,13 +149,16 @@ El contenedor usa `eclipse-temurin:17-jdk-alpine` para compilar y
 | POST | `/api/solicitudes` | Crea una solicitud |
 | PATCH | `/api/solicitudes/{approvalId}` | Aprueba, rechaza o cancela |
 | POST | `/api/auth/login` | Login con correo y clave; devuelve token UUID |
+| POST | `/api/auth/registro` | Registro publico; crea OBRERO y devuelve token (201) |
+| POST | `/api/auth/recuperar` | Genera clave temporal; mensaje generico si el correo no existe |
+| PUT | `/api/auth/perfil` | Actualiza nombre, correo y clave opcional del propio usuario (Bearer) |
 | POST | `/api/auth/logout` | Cierra la sesion (Bearer); responde 204 |
 | GET | `/api/auth/me` | Usuario del token (Bearer) |
-| GET | `/api/usuarios?rol=&capatazId=` | Lista de usuarios (solo ADMIN) |
-| POST | `/api/usuarios` | Crea OBRERO o CAPATAZ (solo ADMIN) |
+| GET | `/api/usuarios?rol=&capatazId=` | Lista de usuarios (ADMIN y SUPERVISOR, lectura) |
+| POST | `/api/usuarios` | Crea OBRERO, CAPATAZ o SUPERVISOR (solo ADMIN) |
 | PUT | `/api/usuarios/{id}` | Actualiza un usuario (solo ADMIN) |
 | DELETE | `/api/usuarios/{id}` | Baja logica: `activo=false` (solo ADMIN) |
-| GET | `/api/usuarios/cuadrilla/{capatazId}` | Obreros del capataz (ADMIN o ese CAPATAZ) |
+| GET | `/api/usuarios/cuadrilla/{capatazId}` | Obreros del capataz (ADMIN, SUPERVISOR o ese CAPATAZ) |
 
 Los filtros `siteId` y `workerId` son opcionales y se pueden combinar.
 
@@ -213,6 +229,21 @@ curl -X POST http://localhost:8080/api/auth/login \
 
 curl http://localhost:8080/api/usuarios \
   -H "Authorization: Bearer TOKEN"
+
+curl http://localhost:8080/api/health/db
+
+curl -X POST http://localhost:8080/api/auth/registro \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Ana Perez","correo":"ana@smartvolt.cl","clave":"clave123"}'
+
+curl -X POST http://localhost:8080/api/auth/recuperar \
+  -H "Content-Type: application/json" \
+  -d '{"correo":"ana@smartvolt.cl"}'
+
+curl -X PUT http://localhost:8080/api/auth/perfil \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Ana Perez","correo":"ana.nueva@smartvolt.cl","clave":"nueva1234"}'
 ```
 
 En PowerShell se puede usar `curl.exe` con los mismos argumentos. Si se usa el alias
@@ -238,35 +269,43 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat test
 ```
 
-`ApiTest` y `UsuarioApiTest` usan `@SpringBootTest` y `MockMvc` con un archivo SQLite temporal
-creado con `Files.createTempFile`. Cubren salud, faena GET/PUT, asistencia POST/GET con filtros
-y orden, solicitud POST/PATCH, duplicados 409, recursos inexistentes 404, login correcto e
-incorrecto, creacion de OBRERO y CAPATAZ, filtros de usuarios, cuadrilla, 401 sin token,
-403 por rol, correo duplicado, baja logica y el contrato JSON sin `claveHash`.
+`ApiTest`, `UsuarioApiTest` y `EftApiTest` usan `@SpringBootTest` y `MockMvc` con un archivo
+SQLite temporal creado con `Files.createTempFile`. Son 33 pruebas y cubren salud, faena
+GET/PUT, asistencia POST/GET con filtros y orden, solicitud POST/PATCH, duplicados 409,
+recursos inexistentes 404, login correcto e incorrecto, creacion de OBRERO, CAPATAZ y
+SUPERVISOR, filtros de usuarios, cuadrilla, 401 sin token, 403 por rol, correo duplicado,
+baja logica, el contrato JSON sin `claveHash`, registro publico, recuperacion con clave
+temporal, correo inexistente sin revelar la cuenta, edicion de perfil, permisos de solo
+lectura del SUPERVISOR y `GET /api/health/db`.
 
 ## Despliegue
 
 ### Render
 
 El archivo `render.yaml` de la raiz define un Web Service Docker en el plan free, sin disco
-persistente, con `JAVA_TOOL_OPTIONS`, `ADMIN_NOMBRE`, `ADMIN_CORREO` y `ADMIN_CLAVE`. Pasos:
+persistente, con `JAVA_TOOL_OPTIONS`, `SMARTVOLT_DB_PATH`, `ADMIN_NOMBRE`, `ADMIN_CORREO`
+y `ADMIN_CLAVE`. Pasos:
 
 1. Subir el repositorio a GitHub.
 2. En Render, elegir **New > Blueprint** y apuntar al repositorio.
 3. Render lee `render.yaml` y construye `backend/Dockerfile`.
 4. Verificar `https://NOMBRE.onrender.com/api/health`.
+5. Si falla el login o la lista de usuarios, abrir
+   `https://NOMBRE.onrender.com/api/health/db` para ver la ruta SQLite, si existe la tabla
+   `usuarios` y cuantas filas sembro el backend.
 
 En el plan gratuito el servicio se suspende y no ofrece disco, asi que la base se reinicia en
 cada despliegue o suspension. Al arrancar se vuelven a crear solo la faena por defecto y el
-administrador inicial; no hay datos de ejemplo.
+administrador inicial; no hay datos de ejemplo. Si la ruta configurada no es escribible, el
+backend usa `/tmp/smartvolt.db` y `health/db` muestra la ruta efectiva.
 
 ### Railway
 
 1. Crear un proyecto en Railway y conectar el repositorio.
 2. Railway detecta `railway.json` y construye `backend/Dockerfile`.
 3. Agregar un volumen montado en `/data`.
-4. Definir `DB_PATH=/data/smartvolt.db` y, si se desea, `ADMIN_NOMBRE`, `ADMIN_CORREO` y
-   `ADMIN_CLAVE`.
+4. Definir `SMARTVOLT_DB_PATH=/data/smartvolt.db` y, si se desea, `ADMIN_NOMBRE`,
+   `ADMIN_CORREO` y `ADMIN_CLAVE`.
 5. Generar el dominio publico y probar `/api/health`.
 
 ### Vercel

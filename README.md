@@ -49,7 +49,7 @@ inferior.
 
 ## Qué hace la aplicación
 
-La sesión se inicia con cuentas de demostración y el rol decide qué se ve. Hay tres perfiles.
+La sesión se inicia con una cuenta del backend y el rol decide qué se ve. Hay cuatro perfiles.
 
 El obrero registra entrada y salida, ve el estado de su jornada y su historial, y solicita
 horas extra indicando fecha, horario y motivo. Las solicitudes quedan pendientes hasta que un
@@ -57,6 +57,9 @@ administrador las revise.
 
 El capataz tiene un panel con la información del equipo: quiénes están presentes, quiénes
 ya salieron y cuántas marcas esperan sincronización. No puede aprobar horas extra.
+
+El supervisor ve el panel, el registro del mes y la lista de usuarios en modo lectura. No
+crea ni edita usuarios, no cambia la faena y no aprueba horas extra.
 
 El administrador además autoriza o rechaza las solicitudes. El rechazo exige un motivo.
 Ese motivo se guarda aparte del que escribió el trabajador, para que la tarjeta no confunda
@@ -76,20 +79,30 @@ Además compara la lectura del GPS con el centro de la faena y no registra si el
 está fuera del radio configurado. Si falta algo, explica qué pasa y no guarda nada. Cada marca
 se envía al microservicio con estado pendiente de sincronización y la interfaz lo indica.
 
-## Cuentas de demostración
+## Cuentas y roles
 
-| Rol | Correo | Contraseña |
+| Rol | Cómo se obtiene | Credenciales |
 |---|---|---|
-| Obrero | `obrero@smartvolt.cl` | `demo1234` |
-| Capataz | `capataz@smartvolt.cl` | `demo1234` |
-| Administrador | `admin@smartvolt.cl` | `demo1234` |
+| Administrador | Lo siembra el backend al arrancar | `ADMIN_CORREO` y `ADMIN_CLAVE`; por defecto `joaq.rojasl@duocuc.cl` / `admin1234` |
+| Supervisor | Lo crea un administrador en Usuarios | Correo y clave definidos al crearlo |
+| Capataz | Lo crea un administrador en Usuarios | Correo y clave definidos al crearlo |
+| Obrero | Registro público en la app o creación por un administrador | Las que elige al registrarse |
+
+El registro público (`POST /api/auth/registro`) siempre crea un OBRERO y devuelve la sesión
+iniciada. La recuperación (`POST /api/auth/recuperar`) genera una clave temporal y, si el
+correo no existe, responde un mensaje genérico sin revelar la cuenta. El perfil
+(`PUT /api/auth/perfil`) permite cambiar nombre, correo y, opcionalmente, la clave.
 
 ## Datos y API
 
-La app ya no usa Room. La faena, las asistencias y las solicitudes de horas extra viven en el
-microservicio de `backend/` y la app las consume con Retrofit. Cada pantalla hace una carga
+La app usa el microservicio de `backend/`: la faena, las asistencias, las solicitudes de horas
+extra y los usuarios viven en SQLite y se consumen con Retrofit. Cada pantalla hace una carga
 puntual, muestra un indicador de carga y un mensaje de error con botón de reintento o
-actualización. El login sigue siendo local y pasa por la interfaz `AuthRepository`.
+actualización. El login, el registro, la recuperación y el perfil pasan por `AuthRepository`.
+
+El rol `SUPERVISOR` puede leer usuarios y cuadrillas, pero no crear, editar ni dar de baja
+usuarios. `GET /api/health/db` permite diagnosticar en Render la ruta de SQLite, si existe la
+tabla `usuarios` y cuántas filas tiene, sin exponer claves.
 
 La URL base se define con la propiedad Gradle `smartvoltApiUrl` y queda en
 `BuildConfig.API_BASE_URL`:

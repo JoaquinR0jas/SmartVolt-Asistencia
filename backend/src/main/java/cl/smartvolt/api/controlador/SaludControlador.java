@@ -1,20 +1,73 @@
 package cl.smartvolt.api.controlador;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.Map;
 
+import javax.sql.DataSource;
+
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Comprobacion rapida de que el servicio esta arriba.
+ * Comprobacion rapida de que el servicio esta arriba y diagnostico de la base
+ * SQLite.
  */
 @RestController
 @RequestMapping("/api")
 public class SaludControlador {
 
+    private static final String PREFIJO_SQLITE = "jdbc:sqlite:";
+
+    private final JdbcTemplate jdbc;
+    private final DataSource dataSource;
+
+    public SaludControlador(JdbcTemplate jdbc, DataSource dataSource) {
+        this.jdbc = jdbc;
+        this.dataSource = dataSource;
+    }
+
     @GetMapping("/health")
     public Map<String, String> salud() {
         return Map.of("status", "ok");
+    }
+
+    /**
+     * Diagnostico publico para Render: devuelve la ruta real del archivo
+     * SQLite, si la tabla usuarios existe y cuantas filas tiene. No incluye
+     * claves ni hashes.
+     */
+    @GetMapping("/health/db")
+    public Map<String, Object> saludBaseDatos() {
+        Integer encontrada = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'usuarios'",
+                Integer.class
+        );
+        boolean tablaUsuarios = encontrada != null && encontrada > 0;
+        Long usuarios = tablaUsuarios
+                ? jdbc.queryForObject("SELECT COUNT(*) FROM usuarios", Long.class)
+                : 0L;
+
+        return Map.of(
+                "ruta", rutaBaseDatos(),
+                "tablaUsuarios", tablaUsuarios,
+                "usuarios", usuarios == null ? 0L : usuarios
+        );
+    }
+
+    private String rutaBaseDatos() {
+        try (Connection conexion = dataSource.getConnection()) {
+            String url = conexion.getMetaData().getURL();
+            if (url == null) {
+                return "desconocida";
+            }
+            return url.startsWith(PREFIJO_SQLITE)
+                    ? url.substring(PREFIJO_SQLITE.length())
+                    : url;
+        } catch (SQLException error) {
+            return "desconocida";
+        }
     }
 }
