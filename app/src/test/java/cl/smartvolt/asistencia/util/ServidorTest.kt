@@ -75,8 +75,27 @@ class ServidorTest {
     }
 
     @Test
-    fun `la url por defecto es https de render`() {
-        assertTrue(Servidor.URL_POR_DEFECTO.startsWith("https://"))
+    fun `validar rechaza direcciones que no sirven`() {
+        assertNull(Servidor.validar("https://ejemplo.cl"))
+        assertNull(Servidor.validar("10.0.2.2:8080"))
+        assertNotNull(Servidor.validar("http://exa mple cl"))
+        assertNotNull(Servidor.validar("ftp://archivos.cl"))
+    }
+
+    @Test
+    fun `guardar no cambia la url si es invalida`() {
+        Servidor.iniciar(contexto)
+        val antes = Servidor.baseUrl()
+
+        val resultado = Servidor.guardar("http://exa mple cl")
+
+        assertEquals(antes, resultado)
+        assertEquals(antes, Servidor.baseUrl())
+    }
+
+    @Test
+    fun `la url por defecto sale de buildconfig`() {
+        assertEquals(BuildConfig.API_BASE_URL, Servidor.URL_POR_DEFECTO)
     }
 
     @Test

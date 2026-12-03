@@ -23,6 +23,7 @@ data class Asistencia(
         const val TYPE_CHECK_IN = "CHECK_IN"
         const val TYPE_CHECK_OUT = "CHECK_OUT"
         const val PENDING_SYNC = "PENDING_SYNC"
+        const val SYNCED = "SYNCED"
         const val WORKER_ID = "OP-001"
         const val SITE_ID = "FAENA-DEMO-01"
     }

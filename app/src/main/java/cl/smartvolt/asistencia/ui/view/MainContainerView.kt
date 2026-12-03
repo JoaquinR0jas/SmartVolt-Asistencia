@@ -223,7 +223,8 @@ fun MainContainerView(
                     )
                 } else {
                     ReporteView(
-                        siteName = usuario.faenaId,
+                        siteName = "",
+                        rol = usuario.rol,
                         onVolver = { nav.popBackStack() }
                     )
                 }

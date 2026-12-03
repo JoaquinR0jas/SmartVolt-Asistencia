@@ -98,6 +98,23 @@ class FechasTest {
     }
 
     @Test
+    fun `una nueva entrada despues de la salida deja la jornada incompleta`() {
+        val hoy = LocalDate.now(zona)
+        val jornada = Fechas.estadoJornada(
+            listOf(
+                marca(Asistencia.TYPE_CHECK_IN, millis(hoy, 8), "A-1"),
+                marca(Asistencia.TYPE_CHECK_OUT, millis(hoy, 12), "A-2"),
+                marca(Asistencia.TYPE_CHECK_IN, millis(hoy, 13), "A-3")
+            )
+        )
+
+        assertTrue(jornada.tieneEntrada)
+        assertTrue(jornada.tieneSalida)
+        assertTrue(jornada.entradaAbierta)
+        assertFalse(jornada.completa)
+    }
+
+    @Test
     fun `una salida sin entrada no abre la jornada`() {
         val hoy = LocalDate.now(zona)
         val jornada = Fechas.estadoJornada(

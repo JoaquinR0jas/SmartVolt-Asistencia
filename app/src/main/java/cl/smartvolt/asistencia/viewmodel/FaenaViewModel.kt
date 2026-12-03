@@ -6,8 +6,7 @@ import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
-import cl.smartvolt.asistencia.modelo.Asistencia
-import cl.smartvolt.asistencia.modelo.faenaPorDefecto
+import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.util.Sesion
 import cl.smartvolt.asistencia.util.Ubicacion
 import cl.smartvolt.asistencia.util.Validaciones
@@ -49,7 +48,7 @@ class FaenaViewModel(
     // Constructor que usa viewModel() en Compose.
     constructor(application: Application) : this(application, Contenedor.repositorio)
 
-    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
+    private val siteId = Sesion.usuario?.faenaId.orEmpty()
 
     private val _uiState = MutableStateFlow(FaenaUiState())
     val uiState: StateFlow<FaenaUiState> = _uiState.asStateFlow()
@@ -58,23 +57,37 @@ class FaenaViewModel(
         cargar()
     }
 
-    // Trae la faena guardada o usa la de ejemplo
+    // Trae la faena guardada. Si no existe, deja el formulario vacío.
     fun cargar() {
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
             try {
-                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                val faena = repositorio.obtenerFaena(siteId)
                 _uiState.update {
-                    it.copy(
-                        nombre = faena.name,
-                        direccion = faena.address,
-                        radio = faena.radiusMeters.toString(),
-                        latitud = formato(faena.latitude),
-                        longitud = formato(faena.longitude),
-                        cargando = false,
-                        deCache = repositorio.leyoDeCache(),
-                        error = null
-                    )
+                    if (faena == null) {
+                        it.copy(
+                            nombre = "",
+                            direccion = "",
+                            radio = "",
+                            latitud = "",
+                            longitud = "",
+                            cargando = false,
+                            deCache = repositorio.leyoDeCache(),
+                            mensaje = "Faena no configurada. Completa los datos para crearla.",
+                            error = null
+                        )
+                    } else {
+                        it.copy(
+                            nombre = faena.name,
+                            direccion = faena.address,
+                            radio = faena.radiusMeters.toString(),
+                            latitud = formato(faena.latitude),
+                            longitud = formato(faena.longitude),
+                            cargando = false,
+                            deCache = repositorio.leyoDeCache(),
+                            error = null
+                        )
+                    }
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado
@@ -169,7 +182,15 @@ class FaenaViewModel(
                         )
                     }
                     try {
-                        val anterior = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                        val anterior = repositorio.obtenerFaena(siteId)
+                            ?: Faena(
+                                siteId = siteId,
+                                name = "",
+                                address = "",
+                                latitude = 0.0,
+                                longitude = 0.0,
+                                radiusMeters = 0
+                            )
                         val datos = resultado.datos
                         repositorio.guardarFaena(
                             anterior.copy(

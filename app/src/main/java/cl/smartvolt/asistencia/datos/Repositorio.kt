@@ -38,4 +38,7 @@ interface Repositorio {
     suspend fun actualizarUsuario(id: String, cambios: ActualizarUsuario): Usuario
 
     suspend fun desactivarUsuario(id: String)
+
+    // Borra la copia local al cerrar sesión o cambiar de servidor.
+    suspend fun limpiarCache() = Unit
 }

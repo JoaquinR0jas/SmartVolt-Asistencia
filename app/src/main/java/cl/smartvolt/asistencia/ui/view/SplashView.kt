@@ -151,13 +151,13 @@ fun SplashView(onContinuar: () -> Unit) {
                         )
                         FeatureRow(
                             icon = Icons.Outlined.CloudOff,
-                            title = "Modo offline",
-                            description = "Las marcas se guardan y quedan pendientes."
+                            title = "Caché local",
+                            description = "Consultas sin conexión con los últimos datos."
                         )
                         Spacer(Modifier.height(32.dp))
                         // PIE
                         Text(
-                            text = "Demo académica - Datos ficticios",
+                            text = "SmartVolt Asistencia",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White.copy(alpha = 0.72f)
                         )

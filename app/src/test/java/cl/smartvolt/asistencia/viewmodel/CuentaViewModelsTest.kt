@@ -184,7 +184,10 @@ class CuentaViewModelsTest {
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.claveTemporal)
-        assertEquals("Revisa tu correo para recuperar la cuenta.", viewModel.uiState.value.mensaje)
+        assertEquals(
+            "Si el correo está registrado, recibirás una clave temporal.",
+            viewModel.uiState.value.mensaje
+        )
     }
 
     @Test

@@ -193,7 +193,7 @@ fun GestionView(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
                         Text(
-                            text = "Cuenta registrada en el backend de SmartVolt.",
+                            text = "Sesión activa en SmartVolt.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

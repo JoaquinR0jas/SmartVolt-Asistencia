@@ -15,6 +15,9 @@ interface FaenaDao {
 
     @Query("DELETE FROM faenas WHERE siteId = :siteId")
     suspend fun eliminar(siteId: String)
+
+    @Query("DELETE FROM faenas")
+    suspend fun limpiarTodo()
 }
 
 // Acceso local a las asistencias. Los filtros opcionales replican la API.
@@ -32,7 +35,7 @@ interface AsistenciaDao {
     suspend fun guardar(asistencia: AsistenciaLocal)
 
     @Query("DELETE FROM asistencias")
-    suspend fun limpiar()
+    suspend fun limpiarTodo()
 }
 
 // Acceso local a las solicitudes de horas extra.
@@ -50,7 +53,7 @@ interface SolicitudDao {
     suspend fun guardar(solicitud: SolicitudLocal)
 
     @Query("DELETE FROM solicitudes")
-    suspend fun limpiar()
+    suspend fun limpiarTodo()
 }
 
 // Acceso local a los usuarios de la faena.
@@ -66,5 +69,5 @@ interface UsuarioDao {
     suspend fun marcarInactivo(id: String)
 
     @Query("DELETE FROM usuarios")
-    suspend fun limpiar()
+    suspend fun limpiarTodo()
 }

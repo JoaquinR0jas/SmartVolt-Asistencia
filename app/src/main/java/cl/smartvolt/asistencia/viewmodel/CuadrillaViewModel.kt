@@ -32,6 +32,7 @@ class CuadrillaViewModel(
     constructor() : this(Contenedor.repositorio)
 
     private val capatazId = Sesion.usuario?.id
+    private val siteId = Sesion.usuario?.faenaId.orEmpty()
 
     private val _uiState = MutableStateFlow(CuadrillaUiState())
     val uiState: StateFlow<CuadrillaUiState> = _uiState.asStateFlow()
@@ -57,9 +58,9 @@ class CuadrillaViewModel(
                 }
 
                 val obreros = repositorio.listarCuadrilla(id)
-                // La última marca es un extra: si falla, la lista igual se muestra.
+                // Solo las marcas de esta faena; si falla, la lista igual se muestra.
                 val marcas = runCatching {
-                    repositorio.listarAsistencias(siteId = null, workerId = null)
+                    repositorio.listarAsistencias(siteId = siteId, workerId = null)
                 }.getOrDefault(emptyList())
                 val ultimas = marcas.groupBy { it.workerId }
                     .mapValues { (_, lista) ->

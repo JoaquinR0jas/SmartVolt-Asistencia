@@ -152,7 +152,7 @@ fun PanelView(
                             )
                         }
                         StatusPill(
-                            text = if (estado.pendientes == 0) "Al día" else "Pendiente",
+                            text = if (estado.pendientes == 0) "Al día" else "Local",
                             tone = if (estado.pendientes == 0) StatusTone.OK else StatusTone.WARNING
                         )
                     }
@@ -197,13 +197,13 @@ fun PanelView(
                         tone = StatusTone.WARNING,
                         modifier = Modifier.weight(1f)
                     )
-                    // PENDIENTES
+                    // GUARDADAS
                     Metrica(
-                        valor = estado.pendientes.toString(),
-                        etiqueta = "Pendientes",
-                        detalle = "Por sincronizar",
+                        valor = (estado.marcasHoy.size - estado.pendientes).coerceAtLeast(0).toString(),
+                        etiqueta = "Guardadas",
+                        detalle = "En el servidor",
                         icon = Icons.Outlined.PersonSearch,
-                        tone = StatusTone.DANGER,
+                        tone = StatusTone.OK,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -342,7 +342,7 @@ private fun FilaTrabajador(workerId: String, nombre: String, marcas: List<Asiste
                     )
                 }
                 StatusPill(
-                    text = if (pendientes == 0) "Sincronizado" else "$pendientes pend.",
+                    text = if (pendientes == 0) "Guardado" else "$pendientes locales",
                     tone = if (pendientes == 0) StatusTone.OK else StatusTone.WARNING
                 )
             }

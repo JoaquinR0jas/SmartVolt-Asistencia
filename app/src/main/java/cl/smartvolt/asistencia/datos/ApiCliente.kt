@@ -20,7 +20,7 @@ object ApiCliente {
     ): ApiService {
         val registro = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
+                HttpLoggingInterceptor.Level.BASIC
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
@@ -42,8 +42,9 @@ object ApiCliente {
 
         val constructor = OkHttpClient.Builder()
             .addInterceptor(registro)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
 
         if (reescribirServidor) {
             constructor.addInterceptor(ServidorInterceptor())

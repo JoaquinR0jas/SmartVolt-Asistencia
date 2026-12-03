@@ -94,13 +94,17 @@ class FaenaViewModelTest {
     }
 
     @Test
-    fun `sin faena usa la faena por defecto`() = runTest {
+    fun `sin faena deja el formulario vacio y avisa`() = runTest {
         coEvery { repositorio.obtenerFaena(any()) } returns null
 
         val viewModel = crear()
         advanceUntilIdle()
 
-        assertEquals("Faena Andes", viewModel.uiState.value.nombre)
+        assertEquals("", viewModel.uiState.value.nombre)
+        assertEquals(
+            "Faena no configurada. Completa los datos para crearla.",
+            viewModel.uiState.value.mensaje
+        )
     }
 
     @Test

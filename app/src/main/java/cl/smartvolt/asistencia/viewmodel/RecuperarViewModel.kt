@@ -61,7 +61,7 @@ class RecuperarViewModel(
                         cargando = false,
                         claveTemporal = respuesta.claveTemporal,
                         mensaje = respuesta.mensaje.ifBlank {
-                            "Revisa tu correo para recuperar la cuenta."
+                            "Si el correo está registrado, recibirás una clave temporal."
                         },
                         mensajeEsError = false
                     )
