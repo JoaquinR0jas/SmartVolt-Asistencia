@@ -4,7 +4,7 @@ import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.MonthlyReportCalculator
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
-import cl.smartvolt.asistencia.modelo.WorkerRole
+import cl.smartvolt.asistencia.modelo.Rol
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -191,7 +191,7 @@ class ReporteMensualTest {
                 .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
             authorizedStartMillis = inicio,
             authorizedEndMillis = fin,
-            approverRole = WorkerRole.ADMIN.name,
+            approverRole = Rol.ADMIN.name,
             approverId = "ADM-003",
             status = estado
         )

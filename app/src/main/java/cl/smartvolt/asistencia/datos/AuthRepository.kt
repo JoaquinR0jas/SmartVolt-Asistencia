@@ -1,16 +1,29 @@
 package cl.smartvolt.asistencia.datos
 
-import cl.smartvolt.asistencia.modelo.DemoAccount
-import cl.smartvolt.asistencia.modelo.DemoDirectory
+import cl.smartvolt.asistencia.modelo.Usuario
 
-// Contrato de autenticación. El login sigue siendo local, pero detrás de esta
-// interfaz para poder reemplazarlo o mockearlo en pruebas.
+// Respuesta de POST /api/auth/login: el token de sesión y el usuario autenticado.
+data class LoginResponse(
+    val token: String,
+    val usuario: Usuario
+)
+
+// Contrato de autenticación contra el backend.
 interface AuthRepository {
-    fun autenticar(correo: String, contrasena: String): DemoAccount?
+    suspend fun login(correo: String, clave: String): LoginResponse
+
+    suspend fun logout()
 }
 
-// Implementación local con las cuentas de demostración.
-class DemoAuthRepository : AuthRepository {
-    override fun autenticar(correo: String, contrasena: String): DemoAccount? =
-        DemoDirectory.authenticate(correo, contrasena)
+// Implementación remota del login y del cierre de sesión.
+class AuthRepositoryRemoto(
+    private val api: ApiService
+) : AuthRepository {
+
+    override suspend fun login(correo: String, clave: String): LoginResponse =
+        api.login(LoginRequest(correo = correo.trim(), clave = clave))
+
+    override suspend fun logout() {
+        api.logout()
+    }
 }

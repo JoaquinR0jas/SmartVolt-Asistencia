@@ -133,7 +133,7 @@ fun AsistenciaView(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Asistencia",
-                    subtitle = "${Sesion.cuenta?.roleLabel ?: "Demo"} - ${estado.faena.name}",
+                    subtitle = "${Sesion.usuario?.rol?.etiqueta ?: "Faena"} - ${estado.faena.name}",
                     trailing = {
                         IconButton(onClick = viewModel::cargar) {
                             Icon(

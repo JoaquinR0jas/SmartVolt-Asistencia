@@ -48,7 +48,7 @@ class FaenaViewModel(
     constructor(application: Application) : this(application, Contenedor.repositorio)
 
     private val ubicacion = Ubicacion(application)
-    private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
+    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
 
     private val _uiState = MutableStateFlow(FaenaUiState())
     val uiState: StateFlow<FaenaUiState> = _uiState.asStateFlow()

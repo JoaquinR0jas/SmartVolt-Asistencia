@@ -226,7 +226,11 @@ fun PanelView(
                 // LISTA DE TRABAJADORES
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     porTrabajador.forEach { (workerId, marcas) ->
-                        FilaTrabajador(workerId, marcas)
+                        FilaTrabajador(
+                            workerId = workerId,
+                            nombre = estado.nombres[workerId] ?: workerId,
+                            marcas = marcas
+                        )
                     }
                 }
 
@@ -292,7 +296,7 @@ private fun Metrica(
 
 @Composable
 // Resumen de las marcas de un trabajador
-private fun FilaTrabajador(workerId: String, marcas: List<Asistencia>) {
+private fun FilaTrabajador(workerId: String, nombre: String, marcas: List<Asistencia>) {
     val entrada = marcas.firstOrNull { it.type == Asistencia.TYPE_CHECK_IN }
     val salida = marcas.lastOrNull { it.type == Asistencia.TYPE_CHECK_OUT }
     val pendientes = marcas.count { it.syncState == Asistencia.PENDING_SYNC }
@@ -319,7 +323,12 @@ private fun FilaTrabajador(workerId: String, marcas: List<Asistencia>) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(workerId, style = MaterialTheme.typography.titleSmall)
+                    Text(nombre, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = workerId,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Text(
                         text = when {
                             salida != null -> "Jornada cerrada"

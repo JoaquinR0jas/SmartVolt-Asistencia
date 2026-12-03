@@ -2,7 +2,9 @@ package cl.smartvolt.asistencia.datos
 
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
+import cl.smartvolt.asistencia.modelo.Usuario
 import retrofit2.HttpException
 
 // Implementación del repositorio sobre la API REST. Si la faena no existe el
@@ -50,4 +52,19 @@ class RepositorioRemoto(
             decisionNote = nota
         )
     )
+
+    override suspend fun listarUsuarios(rol: Rol?, capatazId: String?): List<Usuario> =
+        api.listarUsuarios(rol?.name, capatazId)
+
+    override suspend fun listarCuadrilla(capatazId: String): List<Usuario> =
+        api.listarCuadrilla(capatazId)
+
+    override suspend fun crearUsuario(usuario: NuevoUsuario): Usuario =
+        api.crearUsuario(usuario)
+
+    override suspend fun actualizarUsuario(id: String, cambios: ActualizarUsuario): Usuario =
+        api.actualizarUsuario(id, cambios)
+
+    override suspend fun desactivarUsuario(id: String) =
+        api.desactivarUsuario(id)
 }

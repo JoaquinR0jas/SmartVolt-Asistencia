@@ -3,7 +3,9 @@ package cl.smartvolt.asistencia.datos
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
+import cl.smartvolt.asistencia.modelo.Usuario
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -12,11 +14,20 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 // Contrato Retrofit del microservicio SmartVolt. Las rutas y los JSON siguen
-// docs/api-rest.md.
+// docs/api-rest.md y el contrato de usuarios del backend.
 interface ApiService {
 
     @GET("api/health")
     suspend fun salud(): EstadoSalud
+
+    @POST("api/auth/login")
+    suspend fun login(@Body credenciales: LoginRequest): LoginResponse
+
+    @POST("api/auth/logout")
+    suspend fun logout()
+
+    @GET("api/auth/me")
+    suspend fun me(): Usuario
 
     @GET("api/faenas/{siteId}")
     suspend fun obtenerFaena(@Path("siteId") siteId: String): Faena
@@ -48,13 +59,37 @@ interface ApiService {
         @Body decision: DecisionSolicitud
     ): SolicitudHoraExtra
 
-    @POST("api/demo/seed")
-    suspend fun sembrarDemo(): RespuestaSeed
+    @GET("api/usuarios")
+    suspend fun listarUsuarios(
+        @Query("rol") rol: String?,
+        @Query("capatazId") capatazId: String?
+    ): List<Usuario>
+
+    @GET("api/usuarios/cuadrilla/{capatazId}")
+    suspend fun listarCuadrilla(@Path("capatazId") capatazId: String): List<Usuario>
+
+    @POST("api/usuarios")
+    suspend fun crearUsuario(@Body usuario: NuevoUsuario): Usuario
+
+    @PUT("api/usuarios/{id}")
+    suspend fun actualizarUsuario(
+        @Path("id") id: String,
+        @Body cambios: ActualizarUsuario
+    ): Usuario
+
+    @DELETE("api/usuarios/{id}")
+    suspend fun desactivarUsuario(@Path("id") id: String)
 }
 
 // Respuesta de GET /api/health
 data class EstadoSalud(
     val status: String
+)
+
+// Cuerpo de POST /api/auth/login
+data class LoginRequest(
+    val correo: String,
+    val clave: String
 )
 
 // Cuerpo de PATCH /api/solicitudes/{approvalId}
@@ -64,8 +99,21 @@ data class DecisionSolicitud(
     val decisionNote: String?
 )
 
-// Respuesta de POST /api/demo/seed
-data class RespuestaSeed(
-    val asistencias: Int,
-    val solicitudes: Int
+// Cuerpo de POST /api/usuarios. El backend asigna el id y la faena.
+data class NuevoUsuario(
+    val nombre: String,
+    val correo: String,
+    val clave: String,
+    val rol: String,
+    val capatazId: String?
+)
+
+// Cuerpo de PUT /api/usuarios/{id}. La clave es opcional.
+data class ActualizarUsuario(
+    val nombre: String,
+    val correo: String,
+    val rol: String,
+    val capatazId: String?,
+    val activo: Boolean,
+    val clave: String? = null
 )

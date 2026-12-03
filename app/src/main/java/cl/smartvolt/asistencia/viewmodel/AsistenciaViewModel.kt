@@ -115,8 +115,8 @@ class AsistenciaViewModel(
     private val baliza = Baliza(application)
     private val notificacion = Notificacion(application)
 
-    private val workerId = Sesion.cuenta?.workerId ?: Asistencia.WORKER_ID
-    private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
+    private val workerId = Sesion.usuario?.id ?: Asistencia.WORKER_ID
+    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
 
     private val _uiState = MutableStateFlow(AsistenciaUiState())
     val uiState: StateFlow<AsistenciaUiState> = _uiState.asStateFlow()

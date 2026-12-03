@@ -35,9 +35,9 @@ class InicioViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio)
 
-    // Trabajador de la sesion actual
-    private val workerId = Sesion.cuenta?.workerId ?: Asistencia.WORKER_ID
-    private val siteId = Sesion.cuenta?.siteId ?: Asistencia.SITE_ID
+    // Usuario de la sesión actual
+    private val workerId = Sesion.usuario?.id ?: Asistencia.WORKER_ID
+    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
 
     // Estado que observa la pantalla
     private val _uiState = MutableStateFlow(InicioUiState())
