@@ -437,6 +437,56 @@ class EftApiTest {
     }
 
     @Test
+    void recuperarAdminNoDevuelveClaveNiCambiaLaClave() throws Exception {
+        String cuerpoAdmin = mockMvc.perform(post("/api/auth/recuperar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo": "%s"}
+                                """.formatted(ADMIN_CORREO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty())
+                .andExpect(jsonPath("$.claveTemporal").value(""))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String cuerpoInexistente = mockMvc.perform(post("/api/auth/recuperar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo": "nadie@smartvolt.cl"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertEquals(
+                json.readTree(cuerpoInexistente).get("mensaje").asText(),
+                json.readTree(cuerpoAdmin).get("mensaje").asText());
+        assertEquals("", json.readTree(cuerpoAdmin).get("claveTemporal").asText());
+
+        // La clave del administrador de demo no se toca.
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo": "%s", "clave": "%s"}
+                                """.formatted(ADMIN_CORREO, ADMIN_CLAVE)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void faenaGetRequiereTokenYPermiteCualquierRol() throws Exception {
+        mockMvc.perform(get("/api/faenas/FAENA-DEMO-01"))
+                .andExpect(status().isUnauthorized());
+
+        String tokenObrero = registrar("faena.get@smartvolt.cl", "clave123");
+        mockMvc.perform(get("/api/faenas/FAENA-DEMO-01")
+                        .header("Authorization", "Bearer " + tokenObrero))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.siteId").value("FAENA-DEMO-01"));
+    }
+
+    @Test
     void healthDbDevuelveRutaTablaYConteoSinClaves() throws Exception {
         mockMvc.perform(get("/api/health/db"))
                 .andExpect(status().isOk())

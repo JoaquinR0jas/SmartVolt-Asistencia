@@ -2,6 +2,7 @@ package cl.smartvolt.api.servicio;
 
 import org.springframework.stereotype.Service;
 
+import cl.smartvolt.api.dto.FaenaSolicitud;
 import cl.smartvolt.api.error.DatosInvalidos;
 import cl.smartvolt.api.error.RecursoNoEncontrado;
 import cl.smartvolt.api.modelo.Faena;
@@ -28,7 +29,7 @@ public class FaenaServicio {
      * Guarda o reemplaza la faena. La version del perimetro nunca baja: si el cuerpo
      * trae una version mayor se usa esa, y si trae una menor se conserva la anterior.
      */
-    public Faena guardar(String siteId, Faena datos) {
+    public Faena guardar(String siteId, FaenaSolicitud datos) {
         if (siteId == null || siteId.isBlank()) {
             throw new DatosInvalidos("El siteId es obligatorio");
         }
@@ -41,20 +42,31 @@ public class FaenaServicio {
         if (datos.address() == null || datos.address().isBlank()) {
             throw new DatosInvalidos("La direccion de la faena es obligatoria");
         }
+        if (datos.latitude() == null || datos.longitude() == null) {
+            throw new DatosInvalidos("La latitud y la longitud son obligatorias");
+        }
+        if (datos.latitude() == 0 || datos.longitude() == 0) {
+            throw new DatosInvalidos("La latitud y la longitud no pueden ser 0");
+        }
         if (datos.latitude() < -90 || datos.latitude() > 90) {
             throw new DatosInvalidos("La latitud debe estar entre -90 y 90");
         }
         if (datos.longitude() < -180 || datos.longitude() > 180) {
             throw new DatosInvalidos("La longitud debe estar entre -180 y 180");
         }
-        if (datos.radiusMeters() <= 0) {
+        if (datos.radiusMeters() == null || datos.radiusMeters() <= 0) {
             throw new DatosInvalidos("El radio debe ser mayor que cero");
+        }
+        if (datos.active() == null) {
+            throw new DatosInvalidos("El estado active es obligatorio");
         }
 
         int versionAnterior = repositorio.buscar(siteId)
                 .map(Faena::perimeterVersion)
                 .orElse(0);
-        int versionEntrante = Math.max(1, datos.perimeterVersion());
+        int versionEntrante = datos.perimeterVersion() == null
+                ? 1
+                : Math.max(1, datos.perimeterVersion());
         int versionFinal = Math.max(versionAnterior, versionEntrante);
 
         Faena faena = new Faena(

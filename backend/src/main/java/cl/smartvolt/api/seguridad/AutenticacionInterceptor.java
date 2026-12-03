@@ -11,7 +11,7 @@ import cl.smartvolt.api.modelo.Usuario;
 import cl.smartvolt.api.servicio.AutenticacionServicio;
 
 /**
- * Exige un token Bearer valido en las rutas de usuarios y de la sesion.
+ * Exige un token Bearer valido en las rutas protegidas.
  * Deja el usuario y el token en atributos de la peticion para los controladores.
  */
 @Component

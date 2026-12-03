@@ -430,6 +430,75 @@ class UsuarioApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void ultimoAdminNoSePuedeDesactivarNiCambiarDeRol() throws Exception {
+        String token = tokenAdmin();
+        String mensaje = "No se puede desactivar ni cambiar el rol del ultimo administrador activo";
+
+        mockMvc.perform(delete("/api/usuarios/ADM-001")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(mensaje));
+
+        mockMvc.perform(put("/api/usuarios/ADM-001")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rol": "SUPERVISOR"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(mensaje));
+
+        mockMvc.perform(put("/api/usuarios/ADM-001")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"activo": false}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(mensaje));
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rol").value("ADMIN"))
+                .andExpect(jsonPath("$.activo").value(true));
+    }
+
+    @Test
+    void obreroNoSeAsignaACapatazInactivo() throws Exception {
+        String token = tokenAdmin();
+
+        String capatazInactivo = crearCapataz(
+                token, "capataz.inactivo@smartvolt.cl", "capataz123");
+        mockMvc.perform(delete("/api/usuarios/" + capatazInactivo)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        crearInvalido(token, """
+                {"nombre": "Obrero Con Jefe Inactivo",
+                 "correo": "obrero.jefe.inactivo@smartvolt.cl", "clave": "obrero123",
+                 "rol": "OBRERO", "capatazId": "%s"}
+                """.formatted(capatazInactivo));
+
+        String capatazActivo = crearCapataz(
+                token, "capataz.activo@smartvolt.cl", "capataz123");
+        String obreroId = crearObrero(
+                token, "obrero.cambio.jefe@smartvolt.cl", "obrero123", capatazActivo);
+        mockMvc.perform(delete("/api/usuarios/" + capatazActivo)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/usuarios/" + obreroId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"capatazId": "%s"}
+                                """.formatted(capatazActivo)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El capataz indicado no esta activo"));
+    }
+
     private String tokenAdmin() throws Exception {
         return token(ADMIN_CORREO, ADMIN_CLAVE);
     }
