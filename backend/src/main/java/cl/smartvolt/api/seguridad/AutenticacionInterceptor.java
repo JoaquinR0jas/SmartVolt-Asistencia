@@ -33,7 +33,7 @@ public class AutenticacionInterceptor implements HandlerInterceptor {
                 ? null
                 : autenticacion.usuarioDeToken(token).orElse(null);
 
-        if (usuario == null) {
+        if (usuario == null || !usuario.activo()) {
             throw new NoAutorizado("Debe iniciar sesion");
         }
 

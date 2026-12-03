@@ -317,6 +317,26 @@ class UsuarioApiTest {
     }
 
     @Test
+    void tokenDeUsuarioDesactivadoResponde401() throws Exception {
+        String tokenAdmin = tokenAdmin();
+        String capatazId = crearCapataz(tokenAdmin, "capataz.h@smartvolt.cl", "capataz123");
+        String obreroId = crearObrero(tokenAdmin, "obrero.token@smartvolt.cl", "obrero123", capatazId);
+        String tokenObrero = token("obrero.token@smartvolt.cl", "obrero123");
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + tokenObrero))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/usuarios/" + obreroId)
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + tokenObrero))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void jsonDeUsuarioTieneExactamenteLasClavesDelContrato() throws Exception {
         String cuerpo = mockMvc.perform(get("/api/auth/me")
                         .header("Authorization", "Bearer " + tokenAdmin()))
