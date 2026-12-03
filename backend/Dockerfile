@@ -26,7 +26,7 @@ COPY --from=build /workspace/build/libs/smartvolt-api.jar app.jar
 RUN mkdir -p /data && chown -R smartvolt:smartvolt /data /app
 USER smartvolt
 
-ENV DB_PATH=/data/smartvolt.db
+ENV SMARTVOLT_DB_PATH=/tmp/smartvolt-usuarios.db
 
 VOLUME ["/data"]
 EXPOSE 8080
