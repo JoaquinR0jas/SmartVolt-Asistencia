@@ -32,6 +32,7 @@ data class FaenaUiState(
     val ubicacionEnCurso: Boolean = false,
     val mensaje: String? = null,
     val guardado: Boolean = false,
+    val deCache: Boolean = false,
     val error: String? = null
 ) {
     val latitudPreview: Double? get() = latitud.replace(',', '.').toDoubleOrNull()
@@ -41,13 +42,13 @@ data class FaenaUiState(
 // acá se edita la faena, o sea el lugar y el radio donde se puede marcar
 class FaenaViewModel(
     application: Application,
-    private val repositorio: Repositorio
+    private val repositorio: Repositorio,
+    private val ubicacion: Ubicacion = Ubicacion(application)
 ) : AndroidViewModel(application) {
 
     // Constructor que usa viewModel() en Compose.
     constructor(application: Application) : this(application, Contenedor.repositorio)
 
-    private val ubicacion = Ubicacion(application)
     private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
 
     private val _uiState = MutableStateFlow(FaenaUiState())
@@ -71,6 +72,7 @@ class FaenaViewModel(
                         latitud = formato(faena.latitude),
                         longitud = formato(faena.longitude),
                         cargando = false,
+                        deCache = repositorio.leyoDeCache(),
                         error = null
                     )
                 }

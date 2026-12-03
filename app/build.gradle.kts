@@ -5,6 +5,7 @@ import org.gradle.testing.jacoco.tasks.JacocoReport
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
     jacoco
 }
 
@@ -109,6 +110,12 @@ dependencies {
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp.logging.interceptor)
 
+    // Persistencia local: Room guarda una copia de faena, marcas, solicitudes
+    // y usuarios para poder seguir mostrando datos si el servidor no responde.
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -160,16 +167,34 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         html.required.set(true)
     }
 
+    // Solo se mide la lógica: ViewModels, datos, modelos y utilidades. La UI
+    // Compose, la Activity, el NavHost y las clases generadas quedan fuera.
+    val incluir = listOf(
+        "cl/smartvolt/asistencia/viewmodel/**",
+        "cl/smartvolt/asistencia/datos/**",
+        "cl/smartvolt/asistencia/modelo/**",
+        "cl/smartvolt/asistencia/util/**"
+    )
     val filtros = listOf(
         "**/R.class",
         "**/R$*.class",
         "**/BuildConfig.*",
         "**/Manifest*.*",
         "**/*Test*.*",
+        "**/MainActivity.*",
+        "**/AppNavHost*.*",
         "android/**/*.*",
         "**/databinding/**",
         "**/ui/**",
-        "**/*Composable*.*"
+        "**/*Composable*.*",
+        "**/*_Factory.*",
+        "**/*_Impl*.*",
+        "**/*Dao_Impl*.*",
+        "**/AppDatabase_Impl*.*",
+        "**/*JsonAdapter.*",
+        "**/RoomDatabase*.*",
+        // PdfDocument usa gráficos nativos de Android y no se ejecuta en la JVM.
+        "**/ReportePdf*.*"
     )
 
     classDirectories.setFrom(
@@ -180,11 +205,13 @@ tasks.register<JacocoReport>("jacocoTestReport") {
                     "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"
                 )
             ) {
+                include(incluir)
                 exclude(filtros)
             },
             fileTree(
                 layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
             ) {
+                include(incluir)
                 exclude(filtros)
             }
         )

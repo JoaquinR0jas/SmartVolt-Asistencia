@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
@@ -93,6 +94,7 @@ fun CuadrillaView(
                     Spacer(Modifier.height(10.dp))
                     MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
                 }
+                AvisoCache(visible = estado.deCache)
 
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(text = "Obreros asignados (${estado.obreros.size})")

@@ -24,7 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
@@ -35,6 +37,8 @@ import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -59,8 +63,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.smartvolt.asistencia.modelo.Clima
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.ResourceStatusCard
 import cl.smartvolt.asistencia.ui.components.SectionLabel
@@ -71,6 +77,7 @@ import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.Fechas.hora
 import cl.smartvolt.asistencia.viewmodel.InicioUiState
 import cl.smartvolt.asistencia.viewmodel.InicioViewModel
+import java.util.Locale
 
 @Composable
 // Pantalla de inicio con el resumen del dia y los accesos
@@ -93,6 +100,7 @@ fun InicioView(
     // Roles para decidir que accesos mostrar
     val esObrero = usuario.rol == Rol.OBRERO
     val esAdmin = usuario.rol == Rol.ADMIN
+    val esSupervisor = usuario.rol == Rol.SUPERVISOR
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -141,6 +149,7 @@ fun InicioView(
                     Spacer(Modifier.height(10.dp))
                     MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
                 }
+                AvisoCache(visible = estado.deCache)
 
                 Spacer(Modifier.height(18.dp))
 
@@ -194,6 +203,14 @@ fun InicioView(
                 )
 
                 Spacer(Modifier.height(16.dp))
+                // CLIMA DE LA FAENA (API EXTERNA OPEN-METEO)
+                TarjetaClima(
+                    clima = estado.clima,
+                    error = estado.climaError,
+                    faena = estado.faena.name
+                )
+
+                Spacer(Modifier.height(16.dp))
                 // LISTA DE ACCESOS
                 SectionLabel(text = "Accesos")
                 Spacer(Modifier.height(8.dp))
@@ -210,7 +227,7 @@ fun InicioView(
                     detalle = "Revisa tus registros y su estado.",
                     onClick = onIrHistorial
                 )
-                if (usuario.rol == Rol.CAPATAZ || esAdmin) {
+                if (usuario.rol == Rol.CAPATAZ || esAdmin || esSupervisor) {
                     AccesoCard(
                         icon = Icons.Outlined.Groups,
                         titulo = "Panel de faena",
@@ -225,6 +242,8 @@ fun InicioView(
                         detalle = "Nombre, centro y radio.",
                         onClick = onAbrirFaena
                     )
+                }
+                if (esAdmin || esSupervisor) {
                     AccesoCard(
                         icon = Icons.Outlined.Description,
                         titulo = "Registro del mes",
@@ -452,6 +471,104 @@ private fun TarjetaJornada(
                 Text("Ver historial")
             }
         }
+    }
+}
+
+@Composable
+// Tarjeta con el clima actual de la faena. Si Open-Meteo falla, muestra el aviso.
+private fun TarjetaClima(clima: Clima?, error: String?, faena: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(17.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Cloud,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    SectionLabel(text = "Clima en la faena")
+                    Text(text = faena, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (clima == null) {
+                Text(
+                    text = error ?: "No se pudo cargar el clima.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    DatoClima(
+                        icon = Icons.Outlined.Thermostat,
+                        etiqueta = "Temperatura",
+                        valor = String.format(
+                            Locale.US,
+                            "%.1f %s",
+                            clima.temperatura,
+                            clima.unidadTemperatura
+                        )
+                    )
+                    DatoClima(
+                        icon = Icons.Outlined.Air,
+                        etiqueta = "Viento",
+                        valor = String.format(
+                            Locale.US,
+                            "%.1f %s",
+                            clima.viento,
+                            clima.unidadViento
+                        )
+                    )
+                    DatoClima(
+                        icon = Icons.Outlined.WaterDrop,
+                        etiqueta = "Precipitación",
+                        valor = String.format(
+                            Locale.US,
+                            "%.1f %s",
+                            clima.precipitacion,
+                            clima.unidadPrecipitacion
+                        )
+                    )
+                }
+                if (clima.hora.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Actualizado: ${clima.hora}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+// Dato corto del clima con icono y valor
+private fun DatoClima(icon: ImageVector, etiqueta: String, valor: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            imageVector = icon,
+            contentDescription = etiqueta,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(text = valor, style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

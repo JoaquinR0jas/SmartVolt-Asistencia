@@ -9,6 +9,8 @@ import androidx.navigation.compose.rememberNavController
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.ui.view.LoginView
 import cl.smartvolt.asistencia.ui.view.MainContainerView
+import cl.smartvolt.asistencia.ui.view.RecuperarView
+import cl.smartvolt.asistencia.ui.view.RegistroView
 import cl.smartvolt.asistencia.ui.view.SplashView
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.launch
@@ -17,6 +19,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 // Nombres de las tres pantallas principales
 private const val RUTA_SPLASH = "splash"
 private const val RUTA_LOGIN = "login"
+private const val RUTA_REGISTRO = "registro"
+private const val RUTA_RECUPERAR = "recuperar"
 private const val RUTA_PRINCIPAL = "principal"
 
 @Composable
@@ -47,8 +51,32 @@ fun AppNavHost() {
                         popUpTo(RUTA_LOGIN) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onCrearCuenta = {
+                    nav.navigate(RUTA_REGISTRO) { launchSingleTop = true }
+                },
+                onRecuperar = {
+                    nav.navigate(RUTA_RECUPERAR) { launchSingleTop = true }
                 }
             )
+        }
+
+        // REGISTRO PÚBLICO
+        composable(RUTA_REGISTRO) {
+            RegistroView(
+                onVolver = { nav.popBackStack() },
+                onRegistrado = {
+                    nav.navigate(RUTA_PRINCIPAL) {
+                        popUpTo(RUTA_LOGIN) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // RECUPERACIÓN DE CONTRASEÑA
+        composable(RUTA_RECUPERAR) {
+            RecuperarView(onVolver = { nav.popBackStack() })
         }
 
         // CONTENEDOR CON PESTAÑAS

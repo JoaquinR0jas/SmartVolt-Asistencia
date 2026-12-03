@@ -19,6 +19,7 @@ data class CuadrillaUiState(
     val obreros: List<Usuario> = emptyList(),
     val ultimasMarcas: Map<String, Long> = emptyMap(),
     val cargando: Boolean = true,
+    val deCache: Boolean = false,
     val error: String? = null
 )
 
@@ -71,6 +72,7 @@ class CuadrillaViewModel(
                         cargando = false,
                         obreros = obreros,
                         ultimasMarcas = ultimas,
+                        deCache = repositorio.leyoDeCache(),
                         error = null
                     )
                 }

@@ -27,6 +27,7 @@ data class PanelUiState(
     val conSalida: Int = 0,
     val pendientes: Int = 0,
     val cargando: Boolean = true,
+    val deCache: Boolean = false,
     val error: String? = null
 )
 
@@ -78,6 +79,7 @@ class PanelViewModel(
                         pendientes = hoy.count { marca ->
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
+                        deCache = repositorio.leyoDeCache(),
                         error = null
                     )
                 }

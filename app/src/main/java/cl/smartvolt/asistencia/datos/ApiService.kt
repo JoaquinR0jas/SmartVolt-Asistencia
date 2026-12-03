@@ -23,6 +23,15 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body credenciales: LoginRequest): LoginResponse
 
+    @POST("api/auth/registro")
+    suspend fun registrar(@Body datos: RegistroRequest): LoginResponse
+
+    @POST("api/auth/recuperar")
+    suspend fun recuperar(@Body datos: RecuperarRequest): RecuperarResponse
+
+    @PUT("api/auth/perfil")
+    suspend fun actualizarPerfil(@Body datos: PerfilRequest): Usuario
+
     @POST("api/auth/logout")
     suspend fun logout()
 
@@ -90,6 +99,32 @@ data class EstadoSalud(
 data class LoginRequest(
     val correo: String,
     val clave: String
+)
+
+// Cuerpo de POST /api/auth/registro. El backend asigna el rol OBRERO.
+data class RegistroRequest(
+    val nombre: String,
+    val correo: String,
+    val clave: String
+)
+
+// Cuerpo de POST /api/auth/recuperar
+data class RecuperarRequest(
+    val correo: String
+)
+
+// Respuesta de POST /api/auth/recuperar. La clave temporal se muestra en la app
+// para que el usuario pueda volver a entrar en la demostración.
+data class RecuperarResponse(
+    val mensaje: String = "",
+    val claveTemporal: String? = null
+)
+
+// Cuerpo de PUT /api/auth/perfil. La clave solo se envía si se quiere cambiar.
+data class PerfilRequest(
+    val nombre: String,
+    val correo: String,
+    val clave: String? = null
 )
 
 // Cuerpo de PATCH /api/solicitudes/{approvalId}

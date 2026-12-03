@@ -1,10 +1,10 @@
 # API REST de SmartVolt
 
 Microservicio en Java con Spring Boot y SQLite. Se levanta con Docker Compose y expone
-la API en el puerto 8080. La app Android consume esta API con Retrofit. El backend valida
-el login, permite registrarse y recuperar la clave, administra usuarios y cuadrillas y
-responde consultas de solo lectura para el rol SUPERVISOR; el cálculo del reporte se hace
-en el teléfono.
+la API en el puerto 8080. La app Android consume esta API con Retrofit y guarda una copia
+local en Room. El backend valida el login, permite registrarse y recuperar la clave,
+administra usuarios y cuadrillas y responde consultas de solo lectura para el rol SUPERVISOR;
+el cálculo del reporte se hace en el teléfono.
 
 ## Roles
 
@@ -332,6 +332,21 @@ por la URL real. En debug se permite HTTP local mediante `app/src/debug/AndroidM
 Para la demo, el manifiesto principal también permite HTTP, así que el APK firmado puede apuntar
 a `http://IP_DEL_PC:8080/`. En producción se recomienda volver a `usesCleartextTraffic=false`.
 
+### URL del servidor sin recompilar
+
+El login tiene el botón **Servidor**. La URL se guarda en `SharedPreferences`
+(`smartvolt_servidor`) y un interceptor de OkHttp reescribe esquema, host y puerto de las
+llamadas al backend SmartVolt, conservando path y query params. El diálogo permite probar la
+URL con `GET /api/health` antes de guardarla. Si no hay URL guardada se usa
+`BuildConfig.API_BASE_URL`. Open-Meteo usa un cliente Retrofit aparte y no pasa por el
+interceptor.
+
+| Uso | URL |
+|---|---|
+| Emulador | `http://10.0.2.2:8080/` |
+| Teléfono en la misma red | `http://IP_DEL_PC:8080/` |
+| Producción | `https://smartvolt-api-joaquin.onrender.com/` |
+
 ### Probar contra el backend local
 
 ```powershell
@@ -383,3 +398,62 @@ SQLite, un archivo `.db`. La ruta se configura con `SMARTVOLT_DB_PATH`; por defe
 El backend crea las tablas al arrancar y siembra la faena por defecto y el administrador
 inicial si no existen. No se cargan marcas ni solicitudes de ejemplo. `GET /api/health/db`
 muestra la ruta realmente usada, si existe la tabla `usuarios` y su conteo.
+
+## Persistencia local (Room)
+
+La app mantiene una caché Room en `smartvolt_cache.db` con las tablas `faenas`, `asistencias`,
+`solicitudes` y `usuarios`. La lógica está en `RepositorioConCache`:
+
+- **Lectura:** intenta el backend, guarda la respuesta en Room y la devuelve con
+  `usandoCache=false`. Si la red falla, lee Room y marca `usandoCache=true`.
+- **Escritura:** envía al backend y replica el resultado en Room.
+- **UI:** cuando `usandoCache` es verdadero, las pantallas muestran la tarjeta
+  "Mostrando datos guardados".
+
+Room se configura con KSP (`androidx.room:room-compiler`) y `AppDatabase.crear(context)`.
+`Contenedor.iniciar(context)` se llama en `MainActivity` y arma el repositorio con caché.
+La base se crea con `fallbackToDestructiveMigration` porque es una caché, no la fuente de
+verdad.
+
+## API externa (Open-Meteo)
+
+`ClimaApiCliente` crea un Retrofit separado con base `https://api.open-meteo.com/` y consume:
+
+```
+GET v1/forecast?latitude=-33.35&longitude=-70.52
+    &current=temperature_2m,wind_speed_10m,precipitation&timezone=auto
+```
+
+`ClimaRepositorioRemoto` mapea `current` y `current_units` al modelo `Clima`.
+`InicioViewModel` pide el clima con las coordenadas de la faena y `InicioView` muestra la
+tarjeta "Clima en la faena" con temperatura, viento y precipitación. Si falla, se muestra
+"No se pudo cargar el clima" y el resto del inicio sigue funcionando.
+
+## Pruebas y cobertura
+
+```powershell
+$env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
+.\gradlew.bat testDebugUnitTest assembleRelease `
+  -PsmartvoltApiUrl=https://smartvolt-api-joaquin.onrender.com/ `
+  --no-configuration-cache --console=plain
+.\gradlew.bat jacocoTestReport --no-configuration-cache --console=plain
+```
+
+- 274 pruebas unitarias (JUnit 4, MockK, Robolectric y Compose UI Test).
+- JaCoCo mide `viewmodel/`, `datos/`, `modelo/` y `util/`; excluye `ui/`, `MainActivity`,
+  `AppNavHost`, `BuildConfig`, `R`, clases generadas por Room/KSP y `ReportePdf`.
+- Resultado: **95,48 % de líneas** y **80,18 % de ramas**.
+- Reporte HTML: `app/build/reports/jacoco/jacocoTestReport/html/index.html`.
+
+## Firma de la entrega
+
+`app/smartvolt-release.jks` y `keystore.properties` están versionados en el repositorio:
+
+| Dato | Valor |
+|---|---|
+| Alias | `smartvolt` |
+| Clave del almacén | `smartvolt123` |
+| Clave del alias | `smartvolt123` |
+
+El APK de entrega se copia a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk` y a
+`entrega/SmartVolt-Asistencia.apk`.

@@ -24,9 +24,10 @@ reales de trabajadores.
 ## Stack
 
 Kotlin con Jetpack Compose y Material 3, arquitectura MVVM simple, ViewModel con StateFlow,
-Navigation Compose, Retrofit + Gson contra un microservicio Spring Boot con SQLite, corrutinas
-y pruebas con JUnit 4, MockK, Robolectric y Compose UI Test. La cobertura se mide con JaCoCo.
-El control de versiones está en GitHub y la planificación de tareas en Trello.
+Navigation Compose, Retrofit + Gson contra un microservicio Spring Boot con SQLite, Room + KSP
+como caché local, Open-Meteo como API externa de clima, corrutinas y pruebas con JUnit 4,
+MockK, Robolectric y Compose UI Test. La cobertura se mide con JaCoCo sobre la lógica
+(`viewmodel/`, `datos/`, `modelo/` y `util/`). El control de versiones está en GitHub.
 
 ## Estructura del proyecto
 
@@ -34,45 +35,47 @@ El código está separado en capas simples:
 
 | Carpeta | Contenido |
 |---|---|
-| `modelo/` | Data classes de dominio, cuentas demo y cálculo del reporte mensual |
-| `datos/` | `ApiService`, `Repositorio`, `RepositorioRemoto`, `Contenedor` y `AuthRepository` |
-| `viewmodel/` | ViewModels que cargan datos con el repositorio y manejan carga/error |
+| `modelo/` | Data classes de dominio, `Clima` y cálculo del reporte mensual |
+| `datos/` | `ApiService`, `Repositorio`, `RepositorioRemoto`, `RepositorioConCache`, `AuthRepository`, `ClimaRepositorio` y `Contenedor` |
+| `datos/local/` | Entidades, DAOs y `AppDatabase` de Room (`smartvolt_cache.db`) |
+| `viewmodel/` | ViewModels de sesión, datos, clima y formularios |
 | `ui/view/` | Pantallas de Compose y navegación |
-| `ui/components/` | Tarjetas, etiquetas, errores y mapa reutilizables |
+| `ui/components/` | Tarjetas, etiquetas, aviso de caché, errores y mapa reutilizables |
 | `ui/theme/` | Colores, tipografía y tema azul |
-| `util/` | Sesión, GPS, baliza, permisos, geocerca, fechas y exportaciones |
+| `util/` | Sesión, GPS, baliza, permisos, geocerca, fechas, servidor configurable y exportaciones |
 
-La navegación principal tiene tres rutas: `splash`, `login` y `principal`. Dentro de
-`principal` hay cuatro pestañas fijas: Inicio, Asistencia, Historial y Gestión. Las pantallas
-`panel`, `faena`, `reporte` y `horas_extra` se abren desde las pestañas y no muestran la barra
-inferior.
+La navegación principal tiene cinco rutas de nivel superior: `splash`, `login`, `registro`,
+`recuperar` y `principal`. Dentro de `principal` hay cuatro pestañas fijas: Inicio, Asistencia,
+Historial y Gestión. Las pantallas `panel`, `faena`, `reporte`, `horas_extra`, `usuarios`,
+`cuadrilla` y `perfil` se abren desde las pestañas y no muestran la barra inferior.
 
 ## Qué hace la aplicación
 
 La sesión se inicia con una cuenta del backend y el rol decide qué se ve. Hay cuatro perfiles.
 
-El obrero registra entrada y salida, ve el estado de su jornada y su historial, y solicita
-horas extra indicando fecha, horario y motivo. Las solicitudes quedan pendientes hasta que un
-administrador las revise.
+El obrero registra entrada y salida, ve el estado de su jornada y su historial, solicita
+horas extra indicando fecha, horario y motivo, y puede editar su perfil. Las solicitudes
+quedan pendientes hasta que un administrador las revise.
 
 El capataz tiene un panel con la información del equipo: quiénes están presentes, quiénes
-ya salieron y cuántas marcas esperan sincronización. No puede aprobar horas extra.
+ya salieron y cuántas marcas esperan sincronización. Además ve su cuadrilla. No puede aprobar
+horas extra ni administrar usuarios.
 
-El supervisor ve el panel, el registro del mes y la lista de usuarios en modo lectura. No
-crea ni edita usuarios, no cambia la faena y no aprueba horas extra.
+El supervisor es el cuarto rol. Ve el panel de faena, el registro del mes y la lista de
+usuarios en modo lectura. No crea ni desactiva usuarios, no cambia la faena y no aprueba
+horas extra.
 
-El administrador además autoriza o rechaza las solicitudes. El rechazo exige un motivo.
-Ese motivo se guarda aparte del que escribió el trabajador, para que la tarjeta no confunda
-una cosa con la otra.
+El administrador crea obreros, capataces y supervisores, desactiva cuentas, cambia la faena y
+autoriza o rechaza solicitudes. El rechazo exige un motivo; ese motivo se guarda aparte del
+que escribió el trabajador para que la tarjeta no confunda una cosa con la otra. También puede
+abrir el registro del mes, cambiar de mes con las flechas y guardar el detalle en CSV o PDF.
+El total suma la asistencia y las horas extra aprobadas; las solicitudes pendientes se
+informan aparte y no suman horas. Las entradas sin salida quedan marcadas y tampoco se suman.
 
-Solo el administrador puede cambiar el lugar de la faena: nombre, dirección, coordenadas del
-centro y radio de marcación. El resto de las cuentas ve ese nombre en el inicio, el historial
-y el panel.
-
-Ese mismo rol puede abrir el registro del mes, cambiar de mes con las flechas y guardar el
-detalle en un CSV o en un PDF. El total suma la asistencia y las horas extra aprobadas; las
-solicitudes pendientes se informan aparte y no suman horas. Las entradas sin salida quedan
-marcadas y tampoco se suman. El registro es solo de horas.
+Además del login, la app permite **crear cuenta** (registro público, siempre OBRERO),
+**recuperar la contraseña** (el backend genera una clave temporal que se muestra en pantalla
+para la demo) y **editar el perfil** (nombre, correo y clave opcional). Al guardar el perfil se
+actualiza `Sesion.usuario` para que el resto de la app use los datos nuevos.
 
 La pantalla de marcación pide ubicación y una baliza BLE cercana antes de habilitar el botón.
 Además compara la lectura del GPS con el centro de la faena y no registra si el trabajador
@@ -104,6 +107,23 @@ El rol `SUPERVISOR` puede leer usuarios y cuadrillas, pero no crear, editar ni d
 usuarios. `GET /api/health/db` permite diagnosticar en Render la ruta de SQLite, si existe la
 tabla `usuarios` y cuántas filas tiene, sin exponer claves.
 
+Además, la app mantiene una **caché local con Room** (`smartvolt_cache.db`) de faena,
+asistencias, solicitudes y usuarios. Al leer, `RepositorioConCache` intenta el backend, guarda
+la copia y devuelve la respuesta; si la red falla, devuelve lo último guardado y la pantalla
+muestra el aviso "Mostrando datos guardados". Al escribir, envía al backend y actualiza la
+caché. Cada pantalla muestra indicador de carga, error de red con botón de reintento y el aviso
+de caché cuando corresponde.
+
+La app también consume la **API externa Open-Meteo** con un cliente Retrofit separado:
+
+```
+GET https://api.open-meteo.com/v1/forecast?latitude=...&longitude=...&current=temperature_2m,wind_speed_10m,precipitation&timezone=auto
+```
+
+La tarjeta "Clima en la faena" del inicio muestra temperatura, viento y precipitación. Si el
+servicio no responde, muestra "No se pudo cargar el clima" sin afectar el resto del inicio.
+Esta llamada no pasa por el interceptor del backend, por lo que la URL configurable no la afecta.
+
 La URL base se define con la propiedad Gradle `smartvoltApiUrl` y queda en
 `BuildConfig.API_BASE_URL`:
 
@@ -114,10 +134,26 @@ La URL base se define con la propiedad Gradle `smartvoltApiUrl` y queda en
 | Producción (release) | `-PsmartvoltApiUrl=https://TU-SERVICIO.onrender.com/` |
 
 El valor por defecto de debug es `http://10.0.2.2:8080/` (10.0.2.2 es el PC visto desde el
-emulador). El valor por defecto de release es `https://smartvolt-api.onrender.com/`, que debe
-reemplazarse por la URL real de Render o Railway. Para la demo, el manifiesto principal permite
-HTTP, así que el APK firmado también puede apuntar a `http://IP_DEL_PC:8080/`. En producción se
-recomienda volver a `usesCleartextTraffic=false` y usar HTTPS.
+emulador). El valor por defecto de release es `https://smartvolt-api.onrender.com/`. Para la
+demo, el manifiesto principal permite HTTP, así que el APK firmado también puede apuntar a
+`http://IP_DEL_PC:8080/`. En producción se recomienda volver a `usesCleartextTraffic=false` y
+usar HTTPS.
+
+### URL del servidor sin recompilar
+
+El login tiene el botón **Servidor**. Ahí se puede escribir la URL, probarla con
+`GET /api/health` y guardarla. La URL queda en `SharedPreferences` (`smartvolt_servidor`) y un
+interceptor de OkHttp reescribe esquema, host y puerto de las llamadas al backend SmartVolt,
+conservando el path y los query params. Sirve para alternar entre:
+
+| Uso | URL |
+|---|---|
+| Emulador | `10.0.2.2:8080` |
+| Teléfono en la misma red | `IP_DEL_PC:8080` |
+| Producción | `https://smartvolt-api-joaquin.onrender.com/` |
+
+Si no se guarda ninguna URL se usa `BuildConfig.API_BASE_URL`. Open-Meteo no pasa por ese
+interceptor.
 
 Las cuentas son ficticias. La autenticación de demostración no representa un sistema real y
 no se deben cargar datos personales, credenciales ni llaves privadas.
@@ -145,15 +181,18 @@ Android y sin permisos de almacenamiento:
 Desde PowerShell:
 
 ```powershell
-.\gradlew.bat testDebugUnitTest                                  # 29 pruebas unitarias
+.\gradlew.bat testDebugUnitTest                                  # 274 pruebas unitarias
 .\gradlew.bat assembleDebug                                      # APK debug
 .\gradlew.bat assembleRelease                                    # APK release firmado
 .\gradlew.bat jacocoTestReport                                   # cobertura HTML/XML
-.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --console=plain
+.\gradlew.bat testDebugUnitTest assembleRelease --no-configuration-cache --console=plain
 ```
 
-La cobertura queda en `app/build/reports/jacoco/jacocoTestReport/html/index.html` y se
-excluyen clases Android/Compose generadas.
+La cobertura queda en `app/build/reports/jacoco/jacocoTestReport/html/index.html`. Se mide solo
+la lógica (`viewmodel/`, `datos/`, `modelo/`, `util/`); se excluyen `ui/`, `MainActivity`,
+`AppNavHost`, `BuildConfig`, `R`, clases generadas por Room/KSP y `ReportePdf`, que depende de
+`PdfDocument` nativo y no corre en JVM. Resultado de la última corrida: **95,48 % de líneas** y
+**80,18 % de ramas**.
 
 Para apuntar a un teléfono físico o a producción:
 
@@ -164,10 +203,24 @@ Para apuntar a un teléfono físico o a producción:
 
 ### Firma release
 
-El keystore de demo está en `app/smartvolt-release.jks` (alias `smartvolt`) y sus credenciales
-locales en `keystore.properties`. Ambos están en `.gitignore`; la plantilla pública es
-`keystore.properties.example`. El APK firmado se genera con `assembleRelease` y en esta entrega
-se copió a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk`.
+El keystore de la entrega está en `app/smartvolt-release.jks`, se versiona en Git junto con
+`keystore.properties` y usa:
+
+| Dato | Valor |
+|---|---|
+| Alias | `smartvolt` |
+| Clave del almacén | `smartvolt123` |
+| Clave del alias | `smartvolt123` |
+
+`keystore.properties.example` queda como plantilla. El APK firmado se genera con
+`assembleRelease` y se copia a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk` y a
+`entrega/SmartVolt-Asistencia.apk`. El build de entrega se hizo con:
+
+```powershell
+.\gradlew.bat testDebugUnitTest assembleRelease `
+  -PsmartvoltApiUrl=https://smartvolt-api-joaquin.onrender.com/ `
+  --no-configuration-cache --console=plain
+```
 
 ## Limitaciones
 
@@ -176,9 +229,14 @@ teléfono físico y una baliza autorizada, así que la matriz de pruebas de camp
 pendiente. La ubicación simulada se advierte, pero no bloquea el registro, y no hay cola de
 revisión.
 
-El backend REST está en `backend/` y la app Android ya lo consume con Retrofit. Para probar sin
-el backend levantado, las pantallas muestran el error de red y el botón de reintento; no hay
-copia local de los datos.
+El backend REST está en `backend/` y la app Android lo consume con Retrofit. Para probar sin
+el backend levantado, las pantallas usan la caché Room y muestran "Mostrando datos guardados";
+si nunca se cargaron datos, aparece el error de red con el botón de reintento. La caché es de
+solo lectura cuando no hay red: las escrituras nuevas necesitan conexión.
+
+La recuperación de contraseña devuelve la clave temporal en la respuesta para que la demo se
+pueda completar sin correo real. En un sistema productivo esa clave no debería mostrarse en la
+pantalla ni viajar en la respuesta.
 
 ## Backend
 
@@ -211,5 +269,6 @@ curl están en [backend/README.md](backend/README.md).
   estructura del PDF.
 - [docs/DISENO_VISUAL_SMARTVOLT.md](docs/DISENO_VISUAL_SMARTVOLT.md): paleta, tipografía y
   criterios visuales.
-- [docs/api-rest.md](docs/api-rest.md): contrato de endpoints y JSON del backend.
+- [docs/api-rest.md](docs/api-rest.md): contrato de endpoints, roles, API externa, caché Room,
+  URL configurable y comandos de compilación.
 - [backend/README.md](backend/README.md): comandos, Docker y despliegue del microservicio.

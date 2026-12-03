@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.ui.components.AvisoCache
 import cl.smartvolt.asistencia.ui.components.MensajeError
 import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
@@ -58,6 +59,7 @@ import cl.smartvolt.asistencia.viewmodel.UsuariosViewModel
 // Pantalla del administrador para crear y desactivar usuarios.
 fun UsuariosView(
     onVolver: () -> Unit,
+    soloLectura: Boolean = false,
     viewModel: UsuariosViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
@@ -85,7 +87,11 @@ fun UsuariosView(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Usuarios",
-                    subtitle = "Obreros y capataces de la faena",
+                    subtitle = if (soloLectura) {
+                        "Consulta de usuarios (solo lectura)"
+                    } else {
+                        "Obreros, capataces y supervisores de la faena"
+                    },
                     onBack = onVolver,
                     trailing = {
                         IconButton(onClick = viewModel::cargar) {
@@ -111,6 +117,7 @@ fun UsuariosView(
                     Spacer(Modifier.height(10.dp))
                     MensajeError(mensaje = mensaje, onReintentar = viewModel::cargar)
                 }
+                AvisoCache(visible = estado.deCache)
                 estado.mensaje?.let { mensaje ->
                     Spacer(Modifier.height(10.dp))
                     Surface(
@@ -153,6 +160,11 @@ fun UsuariosView(
                         onClick = { viewModel.filtrarPorRol(Rol.CAPATAZ) }
                     )
                     FiltroRol(
+                        etiqueta = "Supervisor",
+                        seleccionado = estado.filtroRol == Rol.SUPERVISOR,
+                        onClick = { viewModel.filtrarPorRol(Rol.SUPERVISOR) }
+                    )
+                    FiltroRol(
                         etiqueta = "Obrero",
                         seleccionado = estado.filtroRol == Rol.OBRERO,
                         onClick = { viewModel.filtrarPorRol(Rol.OBRERO) }
@@ -173,13 +185,15 @@ fun UsuariosView(
                         TarjetaUsuario(
                             usuario = usuario,
                             capataz = nombreCapataz(usuario.capatazId),
+                            puedeDesactivar = !soloLectura,
                             onDesactivar = { viewModel.desactivar(usuario.id) }
                         )
                     }
                 }
 
                 Spacer(Modifier.height(20.dp))
-                // FORMULARIO DE CREACIÓN
+                // FORMULARIO DE CREACIÓN (solo el administrador)
+                if (!soloLectura) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -241,7 +255,10 @@ fun UsuariosView(
                         Spacer(Modifier.height(14.dp))
                         SectionLabel(text = "Rol")
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             FiltroRol(
                                 etiqueta = "Obrero",
                                 seleccionado = estado.rol == Rol.OBRERO,
@@ -251,6 +268,11 @@ fun UsuariosView(
                                 etiqueta = "Capataz",
                                 seleccionado = estado.rol == Rol.CAPATAZ,
                                 onClick = { viewModel.seleccionarRol(Rol.CAPATAZ) }
+                            )
+                            FiltroRol(
+                                etiqueta = "Supervisor",
+                                seleccionado = estado.rol == Rol.SUPERVISOR,
+                                onClick = { viewModel.seleccionarRol(Rol.SUPERVISOR) }
                             )
                         }
 
@@ -301,6 +323,7 @@ fun UsuariosView(
                         }
                     }
                 }
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -312,6 +335,7 @@ fun UsuariosView(
 private fun TarjetaUsuario(
     usuario: Usuario,
     capataz: String,
+    puedeDesactivar: Boolean,
     onDesactivar: () -> Unit
 ) {
     Card(
@@ -358,7 +382,7 @@ private fun TarjetaUsuario(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (usuario.activo) {
+            if (usuario.activo && puedeDesactivar) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onDesactivar) {
                     Text("Desactivar")

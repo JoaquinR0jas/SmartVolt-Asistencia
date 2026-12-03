@@ -22,13 +22,9 @@
 *.tar.gz
 *.rar
 
-# Claves de firma y sus contraseñas: nunca deben subir al repositorio
-*.jks
-**/*.jks
-*.keystore
-**/*.keystore
-keystore.properties
-**/keystore.properties
+# La firma de la entrega se versiona a propósito: app/smartvolt-release.jks y
+# keystore.properties están incluidos para que el APK se pueda recompilar.
+# No guardar aquí claves de producción reales.
 
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*

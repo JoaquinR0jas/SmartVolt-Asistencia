@@ -24,6 +24,7 @@ data class ReporteUiState(
     val reporte: MonthlyReport? = null,
     val cargando: Boolean = true,
     val siteName: String = "",
+    val deCache: Boolean = false,
     val error: String? = null
 )
 
@@ -84,6 +85,7 @@ class ReporteViewModel(
                             reporte = reporte,
                             cargando = false,
                             siteName = faena.name,
+                            deCache = repositorio.leyoDeCache(),
                             error = null
                         )
                     }

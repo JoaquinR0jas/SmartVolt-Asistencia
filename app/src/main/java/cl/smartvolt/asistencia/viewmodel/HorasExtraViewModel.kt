@@ -26,6 +26,7 @@ data class HorasExtraUiState(
     val guardando: Boolean = false,
     val cargando: Boolean = true,
     val error: String? = null,
+    val deCache: Boolean = false,
     val solicitudes: List<SolicitudHoraExtra> = emptyList()
 )
 
@@ -61,7 +62,12 @@ class HorasExtraViewModel(
                     repositorio.listarSolicitudes(siteId = null, workerId = workerId)
                 }
                 _uiState.update {
-                    it.copy(cargando = false, solicitudes = solicitudes, error = null)
+                    it.copy(
+                        cargando = false,
+                        solicitudes = solicitudes,
+                        deCache = repositorio.leyoDeCache(),
+                        error = null
+                    )
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado
