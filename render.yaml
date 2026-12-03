@@ -9,7 +9,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DB_PATH
-        value: /data/smartvolt.db
+        value: /tmp/smartvolt.db
       - key: ADMIN_NOMBRE
         value: Joaquin Rojas
       - key: ADMIN_CORREO
