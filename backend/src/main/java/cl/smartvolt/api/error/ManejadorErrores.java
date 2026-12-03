@@ -20,6 +20,16 @@ public class ManejadorErrores {
 
     private static final Logger log = LoggerFactory.getLogger(ManejadorErrores.class);
 
+    @ExceptionHandler(NoAutorizado.class)
+    public ResponseEntity<Map<String, String>> noAutorizado(NoAutorizado ex) {
+        return respuesta(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(Prohibido.class)
+    public ResponseEntity<Map<String, String>> prohibido(Prohibido ex) {
+        return respuesta(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
     @ExceptionHandler(DatosInvalidos.class)
     public ResponseEntity<Map<String, String>> datosInvalidos(DatosInvalidos ex) {
         return respuesta(HttpStatus.BAD_REQUEST, ex.getMessage());

@@ -1,8 +1,8 @@
 # API REST de SmartVolt
 
 Microservicio en Java con Spring Boot y SQLite. Se levanta con Docker Compose y expone
-la API en el puerto 8080. La app Android consume esta API con Retrofit. El login sigue
-siendo local y el cálculo del reporte se hace en el teléfono.
+la API en el puerto 8080. La app Android consume esta API con Retrofit. El backend valida
+el login y administra usuarios y cuadrillas; el cálculo del reporte se hace en el teléfono.
 
 ## Direcciones
 
@@ -120,15 +120,90 @@ Crea una solicitud. El `approvalId` lo genera la app.
 
 Estados permitidos: `PENDIENTE`, `APROBADA`, `RECHAZADA`, `CANCELADA`.
 
-### Datos de demostración
+### Autenticación
 
-`POST /api/demo/seed`
-
-Borra las asistencias y solicitudes actuales y carga datos de ejemplo para noviembre
-de 2026. Sirve para probar el registro del mes sin tener que marcar con GPS y baliza.
+`POST /api/auth/login`
 
 ```json
-{ "asistencias": 7, "solicitudes": 3 }
+{ "correo": "joaq.rojasl@duocuc.cl", "clave": "admin1234" }
+```
+
+Respuesta 200:
+
+```json
+{
+  "token": "uuid",
+  "usuario": {
+    "id": "ADM-001",
+    "nombre": "Joaquin Rojas",
+    "correo": "joaq.rojasl@duocuc.cl",
+    "rol": "ADMIN",
+    "faenaId": "FAENA-DEMO-01",
+    "capatazId": null,
+    "activo": true
+  }
+}
+```
+
+Con correo o clave incorrectos responde 401 con `{"error": "Correo o clave incorrectos"}`.
+
+`POST /api/auth/logout` con `Authorization: Bearer <token>` invalida el token y responde 204.
+
+`GET /api/auth/me` con `Authorization: Bearer <token>` devuelve el usuario de la sesión.
+
+Los tokens son UUID y viven en memoria: al reiniciar el backend hay que volver a iniciar sesión.
+
+### Usuarios y cuadrillas
+
+Todas las rutas de usuarios exigen `Authorization: Bearer <token>`. Sin token o con un token
+vencido responden 401; si el rol no corresponde, 403.
+
+`GET /api/usuarios?rol=&capatazId=` (solo ADMIN)
+
+Lista los usuarios. Los filtros `rol` (`ADMIN`, `CAPATAZ`, `OBRERO`) y `capatazId` son
+opcionales y se pueden combinar.
+
+`GET /api/usuarios/cuadrilla/{capatazId}` (ADMIN o ese mismo CAPATAZ)
+
+Devuelve los OBRERO cuyo `capatazId` coincide.
+
+`POST /api/usuarios` (solo ADMIN)
+
+```json
+{
+  "nombre": "Pedro Obrero",
+  "correo": "pedro@smartvolt.cl",
+  "clave": "obrero123",
+  "rol": "OBRERO",
+  "capatazId": "USR-ABC123"
+}
+```
+
+Solo permite crear `OBRERO` o `CAPATAZ`. Para un CAPATAZ, `capatazId` debe ser `null`; para un
+OBRERO es obligatorio y debe apuntar a un CAPATAZ existente. Responde 201 con el usuario creado,
+sin clave ni hash.
+
+`PUT /api/usuarios/{id}` (solo ADMIN)
+
+Actualiza `nombre`, `correo`, `rol`, `capatazId`, `activo` y, opcionalmente, `clave`. Los campos
+nulos conservan el valor actual.
+
+`DELETE /api/usuarios/{id}` (solo ADMIN)
+
+Baja lógica: deja `activo=false` y devuelve el usuario actualizado.
+
+El JSON de usuario nunca incluye `claveHash`:
+
+```json
+{
+  "id": "USR-ABC123",
+  "nombre": "Pedro Obrero",
+  "correo": "pedro@smartvolt.cl",
+  "rol": "OBRERO",
+  "faenaId": "FAENA-DEMO-01",
+  "capatazId": "USR-CAP456",
+  "activo": true
+}
 ```
 
 ## Errores
@@ -139,8 +214,8 @@ Los errores devuelven un JSON simple:
 { "error": "La faena no existe" }
 ```
 
-Códigos usados: 400 para datos inválidos, 404 para recurso inexistente, 409 para
-duplicados y 500 para fallos internos.
+Códigos usados: 400 para datos inválidos, 401 para credenciales o token inválidos, 403 para
+rol insuficiente, 404 para recurso inexistente, 409 para duplicados y 500 para fallos internos.
 
 ## Consumo desde la app Android
 
@@ -171,11 +246,13 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat bootRun
 ```
 
-En otra terminal, verificar la salud y sembrar los datos de demostración:
+En otra terminal, verificar la salud e iniciar sesión con el administrador:
 
 ```powershell
 Invoke-RestMethod http://localhost:8080/api/health
-Invoke-RestMethod -Method Post http://localhost:8080/api/demo/seed
+Invoke-RestMethod -Method Post http://localhost:8080/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"correo":"joaq.rojasl@duocuc.cl","clave":"admin1234"}'
 ```
 
 Luego instalar el APK debug en el emulador `smartvolt`:
@@ -204,6 +281,7 @@ SQLite, archivo `smartvolt.db`. En Docker queda en el volumen `/data`. Las tabla
 - `faenas`
 - `asistencias`
 - `solicitudes_horas_extra`
+- `usuarios`
 
-El backend crea las tablas al arrancar y siembra la faena por defecto si no existe.
-Con `SEED_DEMO=true` también carga las marcas y solicitudes de ejemplo.
+El backend crea las tablas al arrancar y siembra la faena por defecto y el administrador
+inicial si no existen. No se cargan marcas ni solicitudes de ejemplo.

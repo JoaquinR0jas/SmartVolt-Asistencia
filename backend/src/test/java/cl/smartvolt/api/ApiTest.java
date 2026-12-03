@@ -35,7 +35,6 @@ class ApiTest {
     @DynamicPropertySource
     static void propiedades(DynamicPropertyRegistry registro) {
         registro.add("smartvolt.db-path", BASE_TEMPORAL::toString);
-        registro.add("smartvolt.seed-demo", () -> "false");
     }
 
     @Autowired
@@ -264,24 +263,6 @@ class ApiTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Estado de solicitud no permitido"));
-    }
-
-    @Test
-    void demoSeedCargaSieteAsistenciasYTresSolicitudes() throws Exception {
-        mockMvc.perform(post("/api/demo/seed"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.asistencias").value(7))
-                .andExpect(jsonPath("$.solicitudes").value(3));
-
-        mockMvc.perform(get("/api/asistencias"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(7)))
-                .andExpect(jsonPath("$[0].id").value("A-07"));
-
-        mockMvc.perform(get("/api/solicitudes"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)))
-                .andExpect(jsonPath("$[0].approvalId").value("OT-03"));
     }
 
     @Test

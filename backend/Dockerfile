@@ -27,7 +27,6 @@ RUN mkdir -p /data && chown -R smartvolt:smartvolt /data /app
 USER smartvolt
 
 ENV DB_PATH=/data/smartvolt.db
-ENV SEED_DEMO=false
 
 VOLUME ["/data"]
 EXPOSE 8080

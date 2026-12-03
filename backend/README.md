@@ -1,8 +1,9 @@
 # SmartVolt API
 
 Microservicio REST en Java 17 con Spring Boot 3.5.7, JdbcTemplate y SQLite. Guarda las
-faenas, las marcas de asistencia y las solicitudes de horas extra que antes vivian en Room.
-El login y el calculo del reporte siguen en la app Android.
+faenas, las marcas de asistencia, las solicitudes de horas extra y los usuarios que antes
+vivian en Room. Valida el login y administra las cuadrillas; el calculo del reporte sigue
+en la app Android.
 
 El contrato de endpoints y JSON esta en [`../docs/api-rest.md`](../docs/api-rest.md).
 
@@ -18,12 +19,14 @@ El contrato de endpoints y JSON esta en [`../docs/api-rest.md`](../docs/api-rest
 backend/
   src/main/java/cl/smartvolt/api/
     controlador/   endpoints REST
-    servicio/      reglas de negocio y datos demo
+    servicio/      reglas de negocio, login y cuadrillas
     repositorio/   SQL con JdbcTemplate
     modelo/        records de entrada y salida
-    config/        DataSource SQLite y creacion de tablas
+    config/        DataSource SQLite, creacion de tablas y seguridad
     error/         JSON {"error": "..."} y codigos HTTP
-  src/test/java/cl/smartvolt/api/ApiTest.java
+  src/test/java/cl/smartvolt/api/
+    ApiTest.java          faenas, asistencias y solicitudes
+    UsuarioApiTest.java   login, usuarios y cuadrillas
   Dockerfile
 ```
 
@@ -38,12 +41,14 @@ La ruta sale de la variable `DB_PATH`:
 | Local | `./data/smartvolt.db` (por defecto) |
 | Docker / Render / Railway | `/data/smartvolt.db` |
 
-Al arrancar se crean las tablas `faenas`, `asistencias` y `solicitudes_horas_extra` si no
-existen. Tambien se siembra la faena `FAENA-DEMO-01` cuando falta.
+Al arrancar se crean las tablas `faenas`, `asistencias`, `solicitudes_horas_extra` y
+`usuarios` si no existen. Tambien se siembra la faena `FAENA-DEMO-01` y el administrador
+inicial cuando faltan. No se cargan asistencias ni solicitudes de ejemplo.
 
-Si `SEED_DEMO=true`, se cargan 7 asistencias y 3 solicitudes de noviembre de 2026. La misma
-carga se puede pedir en caliente con `POST /api/demo/seed`, que borra las marcas y solicitudes
-actuales antes de insertar las de ejemplo.
+El administrador se define con `ADMIN_NOMBRE`, `ADMIN_CORREO` y `ADMIN_CLAVE`; por defecto
+es Joaquin Rojas, `joaq.rojasl@duocuc.cl` y `admin1234`. Solo se crea si el correo no existe.
+Las claves se guardan con BCrypt y los tokens de sesion (UUID) viven en memoria: al reiniciar
+el backend hay que volver a iniciar sesion.
 
 ## Ejecutar en local
 
@@ -52,7 +57,6 @@ PowerShell, desde `backend/`:
 ```powershell
 $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 $env:DB_PATH = "./data/smartvolt.db"
-$env:SEED_DEMO = "false"
 
 .\gradlew.bat test
 .\gradlew.bat bootRun
@@ -67,11 +71,12 @@ Tambien se puede generar el jar y ejecutarlo:
 java -jar build\libs\smartvolt-api.jar
 ```
 
-Para cargar los datos de ejemplo al arrancar:
+Para iniciar sesion con el administrador sembrado:
 
 ```powershell
-$env:SEED_DEMO = "true"
-.\gradlew.bat bootRun
+Invoke-RestMethod -Method Post http://localhost:8080/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"correo":"joaq.rojasl@duocuc.cl","clave":"admin1234"}'
 ```
 
 ## Variables de entorno
@@ -80,7 +85,11 @@ $env:SEED_DEMO = "true"
 |---|---|---|
 | `DB_PATH` | `./data/smartvolt.db` | Archivo SQLite. En Docker: `/data/smartvolt.db`. |
 | `PORT` | `8080` | Puerto HTTP. Render y Railway lo asignan solos. |
-| `SEED_DEMO` | `false` | Carga los datos de noviembre de 2026 al arrancar. |
+| `ADMIN_NOMBRE` | `Joaquin Rojas` | Nombre del administrador inicial. |
+| `ADMIN_CORREO` | `joaq.rojasl@duocuc.cl` | Correo del administrador inicial. |
+| `ADMIN_CLAVE` | `admin1234` | Clave del administrador inicial (minimo 6). |
+| `FAENA_DEFAULT` | `FAENA-DEMO-01` | Faena que se crea y se asigna a los usuarios nuevos. |
+| `SESION_HORAS` | `12` | Horas de validez de un token de sesion. |
 
 ## Docker
 
@@ -126,7 +135,14 @@ El contenedor usa `eclipse-temurin:17-jdk-alpine` para compilar y
 | GET | `/api/solicitudes?siteId=&workerId=` | Solicitudes, mas recientes primero |
 | POST | `/api/solicitudes` | Crea una solicitud |
 | PATCH | `/api/solicitudes/{approvalId}` | Aprueba, rechaza o cancela |
-| POST | `/api/demo/seed` | Recarga los datos de ejemplo |
+| POST | `/api/auth/login` | Login con correo y clave; devuelve token UUID |
+| POST | `/api/auth/logout` | Cierra la sesion (Bearer); responde 204 |
+| GET | `/api/auth/me` | Usuario del token (Bearer) |
+| GET | `/api/usuarios?rol=&capatazId=` | Lista de usuarios (solo ADMIN) |
+| POST | `/api/usuarios` | Crea OBRERO o CAPATAZ (solo ADMIN) |
+| PUT | `/api/usuarios/{id}` | Actualiza un usuario (solo ADMIN) |
+| DELETE | `/api/usuarios/{id}` | Baja logica: `activo=false` (solo ADMIN) |
+| GET | `/api/usuarios/cuadrilla/{capatazId}` | Obreros del capataz (ADMIN o ese CAPATAZ) |
 
 Los filtros `siteId` y `workerId` son opcionales y se pueden combinar.
 
@@ -190,7 +206,13 @@ curl -X PATCH http://localhost:8080/api/solicitudes/OT-CURL-01 \
   -H "Content-Type: application/json" \
   -d '{"status":"APROBADA","approverId":"ADM-003","decisionNote":"Aprobada"}'
 
-curl -X POST http://localhost:8080/api/demo/seed
+# Login del administrador y consulta de usuarios con el token
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"correo":"joaq.rojasl@duocuc.cl","clave":"admin1234"}'
+
+curl http://localhost:8080/api/usuarios \
+  -H "Authorization: Bearer TOKEN"
 ```
 
 En PowerShell se puede usar `curl.exe` con los mismos argumentos. Si se usa el alias
@@ -203,8 +225,10 @@ Todos los errores devuelven `{"error": "mensaje"}`:
 | Codigo | Caso |
 |---|---|
 | 400 | Datos faltantes, formato invalido o estado no permitido |
-| 404 | Faena o solicitud inexistente |
-| 409 | `id` de asistencia o `approvalId` repetido |
+| 401 | Sin token, token vencido o credenciales incorrectas |
+| 403 | El rol del usuario no permite la accion |
+| 404 | Faena, solicitud o usuario inexistente |
+| 409 | `id` de asistencia, `approvalId` o correo repetido |
 | 500 | Fallo interno |
 
 ## Pruebas
@@ -214,31 +238,35 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat test
 ```
 
-`ApiTest` usa `@SpringBootTest` y `MockMvc` con un archivo SQLite temporal creado con
-`Files.createTempFile`. Cubre salud, faena GET/PUT, asistencia POST/GET con filtros y orden,
-solicitud POST/PATCH, seed, duplicados 409 y recursos inexistentes 404.
+`ApiTest` y `UsuarioApiTest` usan `@SpringBootTest` y `MockMvc` con un archivo SQLite temporal
+creado con `Files.createTempFile`. Cubren salud, faena GET/PUT, asistencia POST/GET con filtros
+y orden, solicitud POST/PATCH, duplicados 409, recursos inexistentes 404, login correcto e
+incorrecto, creacion de OBRERO y CAPATAZ, filtros de usuarios, cuadrilla, 401 sin token,
+403 por rol, correo duplicado, baja logica y el contrato JSON sin `claveHash`.
 
 ## Despliegue
 
 ### Render
 
-El archivo `render.yaml` de la raiz define un Web Service Docker con disco persistente de
-1 GB montado en `/data`. Pasos:
+El archivo `render.yaml` de la raiz define un Web Service Docker en el plan free, sin disco
+persistente, con `JAVA_TOOL_OPTIONS`, `ADMIN_NOMBRE`, `ADMIN_CORREO` y `ADMIN_CLAVE`. Pasos:
 
 1. Subir el repositorio a GitHub.
 2. En Render, elegir **New > Blueprint** y apuntar al repositorio.
-3. Render lee `render.yaml`, construye `backend/Dockerfile` y monta el disco.
+3. Render lee `render.yaml` y construye `backend/Dockerfile`.
 4. Verificar `https://NOMBRE.onrender.com/api/health`.
 
-El disco persistente requiere un plan pagado (Starter o superior). En el plan gratuito el
-servicio se suspende y no ofrece disco, asi que la base se perderia en cada despliegue.
+En el plan gratuito el servicio se suspende y no ofrece disco, asi que la base se reinicia en
+cada despliegue o suspension. Al arrancar se vuelven a crear solo la faena por defecto y el
+administrador inicial; no hay datos de ejemplo.
 
 ### Railway
 
 1. Crear un proyecto en Railway y conectar el repositorio.
 2. Railway detecta `railway.json` y construye `backend/Dockerfile`.
 3. Agregar un volumen montado en `/data`.
-4. Definir `DB_PATH=/data/smartvolt.db` (y `SEED_DEMO=false`).
+4. Definir `DB_PATH=/data/smartvolt.db` y, si se desea, `ADMIN_NOMBRE`, `ADMIN_CORREO` y
+   `ADMIN_CLAVE`.
 5. Generar el dominio publico y probar `/api/health`.
 
 ### Vercel
