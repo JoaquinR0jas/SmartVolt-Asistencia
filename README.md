@@ -209,8 +209,7 @@ El keystore de la entrega está en `app/smartvolt-release.jks`, se versiona en G
 | Dato | Valor |
 |---|---|
 | Alias | `smartvolt` |
-| Clave del almacén | `smartvolt123` |
-| Clave del alias | `smartvolt123` |
+| Claves | En `keystore.properties`, que no se publica fuera de la entrega |
 
 `keystore.properties.example` queda como plantilla. El APK firmado se genera con
 `assembleRelease` y se copia a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk` y a

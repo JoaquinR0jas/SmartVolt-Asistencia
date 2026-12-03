@@ -452,8 +452,7 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 | Dato | Valor |
 |---|---|
 | Alias | `smartvolt` |
-| Clave del almacén | `smartvolt123` |
-| Clave del alias | `smartvolt123` |
+| Claves | En `keystore.properties`, que acompaña al `.jks` en la entrega |
 
 El APK de entrega se copia a `C:\Users\juako\Desktop\SmartVolt-Asistencia.apk` y a
 `entrega/SmartVolt-Asistencia.apk`.
