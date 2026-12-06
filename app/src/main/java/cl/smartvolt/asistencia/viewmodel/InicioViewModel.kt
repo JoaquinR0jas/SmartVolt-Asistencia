@@ -2,11 +2,9 @@ package cl.smartvolt.asistencia.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.smartvolt.asistencia.datos.CacheObservable
 import cl.smartvolt.asistencia.datos.ClimaRepositorio
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Clima
 import cl.smartvolt.asistencia.modelo.Faena
@@ -20,17 +18,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Indica si la última lectura salió de la caché local de Room.
-fun Repositorio.leyoDeCache(): Boolean =
-    (this as? CacheObservable)?.usandoCache?.value == true
-
-// Datos que muestra la pantalla de inicio. La faena es null hasta que el
-// administrador la configura; así no mostramos una faena de ejemplo falsa.
+// Datos que muestra la pantalla de inicio. La faena sale de Room.
 data class InicioUiState(
     val cargando: Boolean = true,
     val faena: Faena? = null,
     val jornada: Jornada = Jornada(),
     val pendientes: Int = 0,
+    val pendientesTotales: Int = 0,
+    val sincronizando: Boolean = false,
+    val mensajeSync: String? = null,
     val clima: Clima? = null,
     val climaCargando: Boolean = false,
     val climaError: String? = null,
@@ -59,8 +55,7 @@ class InicioViewModel(
         cargar()
     }
 
-    // Pide la faena, las marcas del trabajador y el clima de la faena. Se vuelve
-    // a llamar al reintentar o al tocar el botón de actualizar.
+    // Lee la faena, las marcas del trabajador y el clima de la faena desde Room.
     fun cargar() {
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
@@ -77,6 +72,7 @@ class InicioViewModel(
                         pendientes = deHoy.count { marca ->
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
+                        pendientesTotales = repositorio.contarPendientes(),
                         clima = null,
                         climaCargando = faena != null,
                         climaError = if (faena == null) {
@@ -84,7 +80,7 @@ class InicioViewModel(
                         } else {
                             null
                         },
-                        deCache = repositorio.leyoDeCache(),
+                        deCache = false,
                         error = null
                     )
                 }
@@ -97,9 +93,30 @@ class InicioViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, climaCargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        climaCargando = false,
+                        error = error.message ?: "No se pudieron leer los datos locales."
+                    )
                 }
             }
+        }
+    }
+
+    // Envía ahora los pendientes al backend opcional y refresca el estado.
+    fun sincronizarAhora() {
+        if (_uiState.value.sincronizando) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(sincronizando = true, mensajeSync = null) }
+            val resultado = repositorio.sincronizarPendientes()
+            _uiState.update {
+                it.copy(
+                    sincronizando = false,
+                    mensajeSync = resultado.mensaje,
+                    pendientesTotales = resultado.pendientes
+                )
+            }
+            cargar()
         }
     }
 

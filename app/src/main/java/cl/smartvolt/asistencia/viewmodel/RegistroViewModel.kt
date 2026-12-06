@@ -2,9 +2,8 @@ package cl.smartvolt.asistencia.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.smartvolt.asistencia.datos.AuthRepository
 import cl.smartvolt.asistencia.datos.Contenedor
-import cl.smartvolt.asistencia.datos.mensajeDeRed
+import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.util.CuentaValidacion
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
@@ -30,12 +29,12 @@ data class RegistroUiState(
     val mensajeEsError: Boolean = false
 )
 
-// Registra una cuenta nueva contra POST /api/auth/registro.
+// Registra una cuenta nueva en Room y deja la sesión iniciada.
 class RegistroViewModel(
-    private val authRepository: AuthRepository
+    private val repositorio: Repositorio
 ) : ViewModel() {
 
-    constructor() : this(Contenedor.auth)
+    constructor() : this(Contenedor.repositorio)
 
     private val _uiState = MutableStateFlow(RegistroUiState())
     val uiState: StateFlow<RegistroUiState> = _uiState.asStateFlow()
@@ -57,7 +56,7 @@ class RegistroViewModel(
         _uiState.update { it.copy(repetir = valor, errorRepetir = "", mensaje = "") }
     }
 
-    // Valida los cuatro campos y pide el alta al backend.
+    // Valida los cuatro campos y crea el obrero localmente.
     fun registrar() {
         val estado = _uiState.value
         if (estado.cargando) return
@@ -86,19 +85,18 @@ class RegistroViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, mensaje = "", mensajeEsError = false) }
             try {
-                val respuesta = authRepository.registrar(
+                val usuario = repositorio.registrarObrero(
                     nombre = estado.nombre.trim(),
                     correo = estado.correo.trim(),
-                    clave = estado.clave
+                    clave = estado.clave,
+                    capatazId = null
                 )
-                // Un usuario nuevo no debe ver la caché de una sesión anterior.
-                runCatching { Contenedor.repositorio.limpiarCache() }
-                Sesion.iniciar(respuesta.usuario, respuesta.token)
+                Sesion.iniciar(usuario)
                 _uiState.update {
                     it.copy(
                         cargando = false,
                         registrado = true,
-                        mensaje = "Cuenta creada. Bienvenido, ${respuesta.usuario.nombre}.",
+                        mensaje = "Cuenta creada. Bienvenido, ${usuario.nombre}.",
                         mensajeEsError = false
                     )
                 }
@@ -108,7 +106,8 @@ class RegistroViewModel(
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        mensaje = mensajeDeRed(error),
+                        mensaje = error.message
+                            ?: "No se pudo crear la cuenta. Intenta de nuevo.",
                         mensajeEsError = true
                     )
                 }

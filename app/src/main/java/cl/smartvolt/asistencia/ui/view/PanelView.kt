@@ -201,7 +201,7 @@ fun PanelView(
                     Metrica(
                         valor = (estado.marcasHoy.size - estado.pendientes).coerceAtLeast(0).toString(),
                         etiqueta = "Guardadas",
-                        detalle = "En el servidor",
+                        detalle = "Guardadas en el teléfono",
                         icon = Icons.Outlined.PersonSearch,
                         tone = StatusTone.OK,
                         modifier = Modifier.weight(1f)
@@ -348,7 +348,7 @@ private fun FilaTrabajador(workerId: String, nombre: String, marcas: List<Asiste
                     )
                 }
                 StatusPill(
-                    text = if (pendientes == 0) "Guardado" else "$pendientes locales",
+                    text = if (pendientes == 0) "Sincronizada" else "$pendientes pendientes",
                     tone = if (pendientes == 0) StatusTone.OK else StatusTone.WARNING
                 )
             }

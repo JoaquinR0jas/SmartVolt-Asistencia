@@ -51,7 +51,7 @@ import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.viewmodel.RegistroViewModel
 
 @Composable
-// Pantalla de registro público. El backend crea la cuenta con rol OBRERO.
+// Pantalla de registro público. La cuenta se crea localmente con rol OBRERO.
 fun RegistroView(
     onVolver: () -> Unit,
     onRegistrado: () -> Unit,

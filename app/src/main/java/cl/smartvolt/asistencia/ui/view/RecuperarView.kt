@@ -67,13 +67,14 @@ fun RecuperarView(
             ) {
                 SmartVoltTopBar(
                     title = "Recuperar contraseña",
-                    subtitle = "Clave temporal",
+                    subtitle = "Restablecer clave",
                     onBack = onVolver
                 )
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    text = "Escribe el correo de tu cuenta. El servidor generará una " +
-                        "clave temporal para que puedas volver a entrar.",
+                    text = "Escribe el correo de tu cuenta. En esta etapa no se envían " +
+                        "correos: el administrador debe restablecer tu clave desde la " +
+                        "sección Usuarios.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -117,11 +118,11 @@ fun RecuperarView(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text("Consultando...")
+                        Text("Consultar")
                     } else {
                         Icon(Icons.Outlined.LockReset, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Generar clave temporal")
+                        Text("Cómo recuperar mi clave")
                     }
                 }
 

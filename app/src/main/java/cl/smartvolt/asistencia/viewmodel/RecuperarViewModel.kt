@@ -2,9 +2,8 @@ package cl.smartvolt.asistencia.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.smartvolt.asistencia.datos.AuthRepository
 import cl.smartvolt.asistencia.datos.Contenedor
-import cl.smartvolt.asistencia.datos.mensajeDeRed
+import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.util.CuentaValidacion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,18 +22,18 @@ data class RecuperarUiState(
     val mensajeEsError: Boolean = false
 )
 
-// Pide una clave temporal a POST /api/auth/recuperar y la muestra para la demo.
+// Recuperación local: no hay correo real. Se indica que el administrador debe
+// restablecer la clave desde Usuarios.
 class RecuperarViewModel(
-    private val authRepository: AuthRepository
+    private val repositorio: Repositorio
 ) : ViewModel() {
 
-    constructor() : this(Contenedor.auth)
+    constructor() : this(Contenedor.repositorio)
 
     private val _uiState = MutableStateFlow(RecuperarUiState())
     val uiState: StateFlow<RecuperarUiState> = _uiState.asStateFlow()
 
-    // Al cambiar el correo se borra la clave temporal y el mensaje anterior para
-    // no dejar visible la clave que se pidió para otra cuenta.
+    // Al cambiar el correo se borra el mensaje anterior.
     fun actualizarCorreo(valor: String) {
         _uiState.update {
             it.copy(
@@ -47,7 +46,7 @@ class RecuperarViewModel(
         }
     }
 
-    // Valida el correo y consulta el backend para pedir la clave temporal.
+    // Valida el correo y muestra la indicación local.
     fun enviar() {
         val estado = _uiState.value
         if (estado.cargando) return
@@ -65,14 +64,11 @@ class RecuperarViewModel(
                 it.copy(cargando = true, mensaje = "", mensajeEsError = false, claveTemporal = null)
             }
             try {
-                val respuesta = authRepository.recuperar(estado.correo.trim())
+                val mensaje = repositorio.solicitarRecuperacion(estado.correo.trim())
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        claveTemporal = respuesta.claveTemporal,
-                        mensaje = respuesta.mensaje.ifBlank {
-                            "Si el correo está registrado, recibirás una clave temporal."
-                        },
+                        mensaje = mensaje,
                         mensajeEsError = false
                     )
                 }
@@ -82,7 +78,7 @@ class RecuperarViewModel(
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        mensaje = mensajeDeRed(error),
+                        mensaje = "No se pudo consultar la cuenta. Intenta de nuevo.",
                         mensajeEsError = true
                     )
                 }

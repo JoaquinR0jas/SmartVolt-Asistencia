@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.util.Sesion
 import cl.smartvolt.asistencia.util.Ubicacion
@@ -72,7 +71,7 @@ class FaenaViewModel(
                             latitud = "",
                             longitud = "",
                             cargando = false,
-                            deCache = repositorio.leyoDeCache(),
+                            deCache = false,
                             mensaje = "Faena no configurada. Completa los datos para crearla.",
                             error = null
                         )
@@ -84,7 +83,7 @@ class FaenaViewModel(
                             latitud = formato(faena.latitude),
                             longitud = formato(faena.longitude),
                             cargando = false,
-                            deCache = repositorio.leyoDeCache(),
+                            deCache = false,
                             error = null
                         )
                     }
@@ -93,7 +92,10 @@ class FaenaViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        error = error.message ?: "No se pudo leer la faena local."
+                    )
                 }
             }
         }
@@ -155,12 +157,12 @@ class FaenaViewModel(
         }
     }
 
-    // Valida y guarda la faena en el servidor
+    // Valida y guarda la faena en Room; después se envía con PUT.
     fun guardar() {
         val estado = _uiState.value
         if (estado.guardando) return
 
-        // si la validación falla no tocamos el servidor, solo mostramos los errores
+        // si la validación falla no tocamos la base, solo mostramos los errores
         when (val resultado = Validaciones.validarFaena(
             name = estado.nombre,
             address = estado.direccion,
@@ -206,10 +208,10 @@ class FaenaViewModel(
                             it.copy(
                                 guardando = false,
                                 guardado = true,
-                                mensaje = "Faena actualizada."
+                                mensaje = "Faena actualizada. Se enviará al servidor cuando haya red."
                             )
                         }
-                        // Refresca los datos guardados en el servidor.
+                        // Refresca los datos guardados en Room.
                         cargar()
                     } catch (cancelado: CancellationException) {
                         throw cancelado
@@ -218,7 +220,7 @@ class FaenaViewModel(
                             it.copy(
                                 guardando = false,
                                 mensaje = "No se pudo guardar la faena. Intenta de nuevo.",
-                                error = mensajeDeRed(error)
+                                error = error.message
                             )
                         }
                     }

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Rol
@@ -65,7 +64,7 @@ class HorasExtraViewModel(
                     it.copy(
                         cargando = false,
                         solicitudes = solicitudes,
-                        deCache = repositorio.leyoDeCache(),
+                        deCache = false,
                         error = null
                     )
                 }
@@ -73,7 +72,10 @@ class HorasExtraViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        error = error.message ?: "No se pudieron leer las solicitudes locales."
+                    )
                 }
             }
         }
@@ -115,10 +117,11 @@ class HorasExtraViewModel(
                             it.copy(
                                 guardando = false,
                                 errores = Validaciones.ErroresHoraExtra(),
-                                mensaje = "Solicitud enviada. Puedes revisar su estado aquí."
+                                mensaje = "Solicitud guardada en el teléfono. " +
+                                    "Queda pendiente de sincronizar."
                             )
                         }
-                        // La lista se recarga desde el servidor después de guardar.
+                        // La lista se recarga desde Room después de guardar.
                         cargar()
                     } catch (cancelado: CancellationException) {
                         throw cancelado
@@ -127,7 +130,7 @@ class HorasExtraViewModel(
                             it.copy(
                                 guardando = false,
                                 mensaje = "No se pudo guardar la solicitud. Intenta de nuevo.",
-                                error = mensajeDeRed(error)
+                                error = error.message
                             )
                         }
                     }
@@ -154,7 +157,7 @@ class HorasExtraViewModel(
         nota: String?,
         mensaje: String
     ) {
-        // aprobar y rechazar terminan acá, solo cambia el estado en el servidor
+        // aprobar y rechazar se guardan en Room y quedan pendientes de envío
         viewModelScope.launch {
             try {
                 repositorio.decidirSolicitud(
@@ -171,7 +174,7 @@ class HorasExtraViewModel(
                 _uiState.update {
                     it.copy(
                         mensaje = "No se pudo actualizar la solicitud.",
-                        error = mensajeDeRed(error)
+                        error = error.message
                     )
                 }
             }

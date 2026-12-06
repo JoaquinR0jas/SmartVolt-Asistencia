@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WaterDrop
@@ -190,20 +191,40 @@ fun InicioView(
                 // TARJETA DE SINCRONIZACION
                 ResourceStatusCard(
                     icon = Icons.Outlined.CloudOff,
-                    eyebrow = "Asistencia",
-                    title = if (estado.pendientes == 0) {
-                        "Marcas guardadas"
+                    eyebrow = "Sincronización",
+                    title = if (estado.pendientesTotales == 0) {
+                        "Todo sincronizado"
                     } else {
-                        "${estado.pendientes} marcas locales"
+                        "${estado.pendientesTotales} pendientes"
                     },
-                    detail = if (estado.pendientes == 0) {
-                        "Todas las marcas de hoy están guardadas en el servidor."
+                    detail = if (estado.pendientesTotales == 0) {
+                        "Las marcas y solicitudes están guardadas y sincronizadas."
                     } else {
-                        "Esas marcas vienen de la caché local del dispositivo."
+                        "Se guardaron primero en este teléfono. El servidor es opcional."
                     },
-                    tone = if (estado.pendientes == 0) StatusTone.OK else StatusTone.WARNING,
-                    pillText = if (estado.pendientes == 0) "Guardada" else "Local"
+                    tone = if (estado.pendientesTotales == 0) StatusTone.OK else StatusTone.WARNING,
+                    pillText = if (estado.pendientesTotales == 0) "Sincronizada" else "Pendiente"
                 )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = viewModel::sincronizarAhora,
+                    enabled = !estado.sincronizando,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Icon(Icons.Outlined.Sync, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (estado.sincronizando) "Sincronizando..." else "Sincronizar ahora")
+                }
+                estado.mensajeSync?.let { mensaje ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = mensaje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 Spacer(Modifier.height(16.dp))
                 // CLIMA DE LA FAENA (API EXTERNA OPEN-METEO)

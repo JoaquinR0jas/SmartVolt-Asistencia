@@ -307,7 +307,7 @@ fun AvisoCache(visible: Boolean, modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Text(
-                    text = "El servidor no responde. Estos datos vienen de la caché local.",
+                    text = "Estos datos están guardados en el teléfono.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )

@@ -2,9 +2,8 @@ package cl.smartvolt.asistencia.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.smartvolt.asistencia.datos.AuthRepository
 import cl.smartvolt.asistencia.datos.Contenedor
-import cl.smartvolt.asistencia.datos.mensajeDeRed
+import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.util.CuentaValidacion
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
@@ -28,12 +27,12 @@ data class PerfilUiState(
     val mensajeEsError: Boolean = false
 )
 
-// Actualiza nombre, correo y clave con PUT /api/auth/perfil y refresca Sesion.
+// Actualiza el usuario de la sesión en Room, sin endpoints remotos.
 class PerfilViewModel(
-    private val authRepository: AuthRepository
+    private val repositorio: Repositorio
 ) : ViewModel() {
 
-    constructor() : this(Contenedor.auth)
+    constructor() : this(Contenedor.repositorio)
 
     private val _uiState = MutableStateFlow(
         PerfilUiState(
@@ -52,12 +51,12 @@ class PerfilViewModel(
         _uiState.update { it.copy(correo = valor, errorCorreo = "", mensaje = "") }
     }
 
-    // La clave es opcional: si queda vacía el backend mantiene la actual.
+    // La clave es opcional: si queda vacía se mantiene la actual.
     fun actualizarClave(valor: String) {
         _uiState.update { it.copy(clave = valor, errorClave = "", mensaje = "") }
     }
 
-    // Valida, guarda en el backend y deja el usuario nuevo en la sesión.
+    // Valida, guarda en Room y deja el usuario nuevo en la sesión.
     fun guardar() {
         val estado = _uiState.value
         if (estado.cargando) return
@@ -79,12 +78,21 @@ class PerfilViewModel(
             return
         }
 
+        val usuario = Sesion.usuario
+        if (usuario == null) {
+            _uiState.update {
+                it.copy(mensaje = "No hay una sesión activa.", mensajeEsError = true)
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update {
                 it.copy(cargando = true, mensaje = "", mensajeEsError = false, guardado = false)
             }
             try {
-                val actualizado = authRepository.actualizarPerfil(
+                val actualizado = repositorio.actualizarPerfil(
+                    id = usuario.id,
                     nombre = estado.nombre.trim(),
                     correo = estado.correo.trim(),
                     clave = estado.clave
@@ -107,7 +115,7 @@ class PerfilViewModel(
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        mensaje = mensajeDeRed(error),
+                        mensaje = error.message ?: "No se pudo actualizar el perfil.",
                         mensajeEsError = true
                     )
                 }
