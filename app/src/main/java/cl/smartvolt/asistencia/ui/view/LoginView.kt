@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.smartvolt.asistencia.datos.ApiCliente
-import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.ui.components.SmartVoltMark
 import cl.smartvolt.asistencia.util.Servidor
@@ -77,7 +76,7 @@ fun LoginView(
     var mostrarServidor by remember { mutableStateOf(false) }
     var servidorActual by remember { mutableStateOf(Servidor.baseUrl()) }
 
-    // La navegación avanza cuando el backend confirma las credenciales.
+    // La navegación avanza cuando el login local valida las credenciales.
     LaunchedEffect(estado.sesionIniciada) {
         if (estado.sesionIniciada) onSesionIniciada()
     }
@@ -172,6 +171,59 @@ fun LoginView(
                     }
                 }
 
+                // CUENTAS LOCALES DE DEMOSTRACIÓN
+                Spacer(Modifier.height(14.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = "Cuentas de demostración",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        CuentaDemo(
+                            etiqueta = "Administrador",
+                            correo = "joaq.rojasl@duocuc.cl",
+                            clave = "admin1234",
+                            onClick = {
+                                loginViewModel.usarCuenta(
+                                    "joaq.rojasl@duocuc.cl",
+                                    "admin1234"
+                                )
+                            }
+                        )
+                        CuentaDemo(
+                            etiqueta = "Capataz",
+                            correo = "capataz@smartvolt.cl",
+                            clave = "demo1234",
+                            onClick = {
+                                loginViewModel.usarCuenta("capataz@smartvolt.cl", "demo1234")
+                            }
+                        )
+                        CuentaDemo(
+                            etiqueta = "Obrero",
+                            correo = "obrero@smartvolt.cl",
+                            clave = "demo1234",
+                            onClick = {
+                                loginViewModel.usarCuenta("obrero@smartvolt.cl", "demo1234")
+                            }
+                        )
+                        Text(
+                            text = "Toca una cuenta para completar el formulario. " +
+                                "Todo se valida en este teléfono, sin servidor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                }
+
                 // MENSAJE DE ERROR O BIENVENIDA
                 AnimatedVisibility(
                     visible = estado.mensaje.isNotEmpty(),
@@ -255,7 +307,10 @@ fun LoginView(
                 TextButton(onClick = { mostrarServidor = true }) {
                     Icon(Icons.Outlined.Dns, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Servidor: $servidorActual")
+                    Text(
+                        "Servidor: " +
+                            servidorActual.ifBlank { "sin configurar (modo local)" }
+                    )
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -267,6 +322,33 @@ fun LoginView(
             onCerrar = { mostrarServidor = false },
             onGuardado = { servidorActual = it }
         )
+    }
+}
+
+@Composable
+// Fila de una cuenta local de demostración; al tocarla completa el formulario.
+private fun CuentaDemo(
+    etiqueta: String,
+    correo: String,
+    clave: String,
+    onClick: () -> Unit
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = etiqueta,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "$correo  ·  $clave",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
@@ -285,6 +367,11 @@ private fun DialogoServidor(
     // Prueba la URL validada antes de consultar el servidor.
     fun probarConexion() {
         if (probando) return
+        if (url.isBlank()) {
+            resultado = "Sin servidor configurado. La app seguirá en modo local."
+            esError = false
+            return
+        }
         val error = Servidor.validar(url)
         if (error != null) {
             resultado = error
@@ -309,12 +396,13 @@ private fun DialogoServidor(
 
     AlertDialog(
         onDismissRequest = onCerrar,
-        title = { Text("Servidor SmartVolt") },
+        title = { Text("Servidor de sincronización") },
         text = {
             Column {
                 Text(
-                    text = "Usa 10.0.2.2:8080 en el emulador, la IP del PC en un " +
-                        "teléfono o la URL de Render.",
+                    text = "La app funciona sin servidor. Esta URL solo se usa para " +
+                        "enviar marcas y solicitudes en segundo plano. Déjala vacía " +
+                        "para trabajar en modo local.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -353,10 +441,6 @@ private fun DialogoServidor(
                         return@TextButton
                     }
                     val guardada = Servidor.guardar(url)
-                    // Al cambiar de servidor se borra la caché del anterior.
-                    alcance.launch {
-                        runCatching { Contenedor.repositorio.limpiarCache() }
-                    }
                     onGuardado(guardada)
                     onCerrar()
                 }

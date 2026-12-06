@@ -6,9 +6,62 @@ import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
 
-// Contrato de datos de la app. Los ViewModels dependen de esta interfaz y no de
-// Retrofit, así las pruebas pueden inyectar un mock con MockK.
+// Resultado del login local. Permite distinguir credenciales malas de una
+// cuenta desactivada sin consultar ningún servidor.
+sealed interface ResultadoAutenticacion {
+    data class Exito(val usuario: Usuario) : ResultadoAutenticacion
+    data object CredencialesInvalidas : ResultadoAutenticacion
+    data object CuentaDesactivada : ResultadoAutenticacion
+}
+
+// Resultado de un intento de sincronización con el backend opcional.
+data class ResultadoSincronizacion(
+    val enviadas: Int,
+    val pendientes: Int,
+    val mensaje: String,
+    val exito: Boolean,
+    val configurado: Boolean = true
+)
+
+// Datos para crear un usuario local. La clave se hashea antes de guardarse.
+data class NuevoUsuario(
+    val nombre: String,
+    val correo: String,
+    val clave: String,
+    val rol: String,
+    val capatazId: String?
+)
+
+// Cambios de un usuario ya existente. La clave es opcional.
+data class ActualizarUsuario(
+    val nombre: String,
+    val correo: String,
+    val rol: String,
+    val capatazId: String?,
+    val activo: Boolean,
+    val clave: String? = null
+)
+
+// Contrato de datos de la app. Room es la fuente principal; los ViewModels
+// dependen de esta interfaz y no de Retrofit, así las pruebas inyectan un doble.
 interface Repositorio {
+
+    suspend fun autenticar(correo: String, clave: String): ResultadoAutenticacion
+
+    suspend fun obtenerUsuario(id: String): Usuario?
+
+    suspend fun actualizarPerfil(id: String, nombre: String, correo: String, clave: String?): Usuario
+
+    suspend fun registrarObrero(
+        nombre: String,
+        correo: String,
+        clave: String,
+        capatazId: String?
+    ): Usuario
+
+    suspend fun restablecerClave(id: String, nuevaClave: String): Boolean
+
+    suspend fun solicitarRecuperacion(correo: String): String
 
     suspend fun obtenerFaena(siteId: String): Faena?
 
@@ -39,6 +92,7 @@ interface Repositorio {
 
     suspend fun desactivarUsuario(id: String)
 
-    // Borra la copia local al cerrar sesión o cambiar de servidor.
-    suspend fun limpiarCache() = Unit
+    suspend fun sincronizarPendientes(): ResultadoSincronizacion
+
+    suspend fun contarPendientes(): Int
 }

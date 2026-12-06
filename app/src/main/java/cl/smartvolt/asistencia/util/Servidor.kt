@@ -31,8 +31,16 @@ object Servidor {
     // URL activa. Si aún no se inicializó, usa la compilada.
     fun baseUrl(): String = prefs?.getString(CLAVE_URL, null) ?: BuildConfig.API_BASE_URL
 
+    // El backend es opcional. Si la URL queda vacía, la sincronización se omite
+    // y la app sigue trabajando solo con Room.
+    fun configurado(): Boolean = baseUrl().isNotBlank()
     // Guarda una URL normalizada y devuelve lo que quedó almacenado.
+    // Una URL vacía desactiva la sincronización: la app sigue en modo local.
     fun guardar(url: String): String {
+        if (url.isBlank()) {
+            prefs?.edit()?.putString(CLAVE_URL, "")?.apply()
+            return ""
+        }
         val limpia = normalizar(url)
         if (validar(url) != null) return baseUrl()
         prefs?.edit()?.putString(CLAVE_URL, limpia)?.apply()
