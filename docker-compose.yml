@@ -5,7 +5,9 @@ services:
       dockerfile: backend/Dockerfile
     container_name: smartvolt-api
     ports:
-      - "8080:8080"
+      # El puerto del host se puede cambiar sin tocar el contenedor:
+      #   SMARTVOLT_API_PORT=8081 docker compose up -d
+      - "${SMARTVOLT_API_PORT:-8080}:8080"
     environment:
       SMARTVOLT_DB_PATH: /data/smartvolt.db
       FAENA_DEFAULT: FAENA-DEMO-01

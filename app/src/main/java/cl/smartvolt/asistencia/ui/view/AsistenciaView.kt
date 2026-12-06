@@ -36,8 +36,8 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.LocationSearching
-import androidx.compose.material.icons.outlined.Login
-import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -388,7 +388,7 @@ fun AsistenciaView(
                         .fillMaxWidth()
                         .height(60.dp)
                 ) {
-                    Icon(Icons.Outlined.Login, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Outlined.Login, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when {
@@ -408,7 +408,7 @@ fun AsistenciaView(
                         .fillMaxWidth()
                         .height(54.dp)
                 ) {
-                    Icon(Icons.Outlined.Logout, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when {

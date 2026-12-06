@@ -26,8 +26,8 @@ import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Login
-import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
@@ -218,7 +218,7 @@ private fun TarjetaMarca(marca: Asistencia) {
     // cada tarjeta muestra dónde y con qué baliza se marcó, por si hay que revisar
     val esEntrada = marca.type == Asistencia.TYPE_CHECK_IN
     val sincronizada = marca.syncState != Asistencia.PENDING_SYNC
-    val icono = if (esEntrada) Icons.Outlined.Login else Icons.Outlined.Logout
+    val icono = if (esEntrada) Icons.AutoMirrored.Outlined.Login else Icons.AutoMirrored.Outlined.Logout
     val tinte = if (esEntrada) {
         MaterialTheme.colorScheme.secondary
     } else {
