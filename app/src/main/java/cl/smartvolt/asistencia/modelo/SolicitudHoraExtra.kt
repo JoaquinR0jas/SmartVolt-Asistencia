@@ -18,7 +18,9 @@ data class SolicitudHoraExtra(
     val status: String = PENDIENTE,
     val reason: String? = null,
     val decisionNote: String? = null,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    // La solicitud se crea y se decide localmente; luego se envía al backend.
+    val syncState: String = PENDIENTE_SYNC
 ) {
     // La fecha se calcula en UTC porque el backend guarda el día como instante;
     // así no cambia según la zona horaria del teléfono.
@@ -36,6 +38,8 @@ data class SolicitudHoraExtra(
         const val APROBADA = "APROBADA"
         const val RECHAZADA = "RECHAZADA"
         const val CANCELADA = "CANCELADA"
+        const val PENDIENTE_SYNC = "PENDIENTE"
+        const val SINCRONIZADA = "SINCRONIZADA"
     }
 }
 

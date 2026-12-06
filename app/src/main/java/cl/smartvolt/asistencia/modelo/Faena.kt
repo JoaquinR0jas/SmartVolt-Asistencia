@@ -21,3 +21,6 @@ fun faenaPorDefecto(): Faena = Faena(
     longitude = -70.5200,
     radiusMeters = 300
 )
+
+// Faena que siembra la app la primera vez; el administrador puede editarla.
+fun faenaSemilla(): Faena = faenaPorDefecto()

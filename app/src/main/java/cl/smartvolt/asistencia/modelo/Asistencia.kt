@@ -22,9 +22,10 @@ data class Asistencia(
     companion object {
         const val TYPE_CHECK_IN = "CHECK_IN"
         const val TYPE_CHECK_OUT = "CHECK_OUT"
-        const val PENDING_SYNC = "PENDING_SYNC"
-        const val SYNCED = "SYNCED"
-        const val WORKER_ID = "OP-001"
+        // Room es la fuente principal: toda marca nace pendiente de sincronizar.
+        const val PENDING_SYNC = "PENDIENTE"
+        const val SYNCED = "SINCRONIZADA"
+        const val WORKER_ID = "OBR-001"
         const val SITE_ID = "FAENA-DEMO-01"
     }
 }

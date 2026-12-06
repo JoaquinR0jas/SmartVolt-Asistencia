@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "faena": {
+    "siteId": "FAENA-DEMO-01",
+    "name": "Faena Andes",
+    "address": "Camino a Farellones km 12, Lo Barnechea",
+    "latitude": -33.35,
+    "longitude": -70.52,
+    "radiusMeters": 300,
+    "perimeterVersion": 1,
+    "active": true
+  },
+  "usuarios": [
+    {
+      "id": "ADM-001",
+      "nombre": "Joaquin Rojas",
+      "correo": "joaq.rojasl@duocuc.cl",
+      "clave": "admin1234",
+      "rol": "ADMIN",
+      "faenaId": "FAENA-DEMO-01",
+      "capatazId": null
+    },
+    {
+      "id": "CAP-001",
+      "nombre": "Julian Silva",
+      "correo": "capataz@smartvolt.cl",
+      "clave": "demo1234",
+      "rol": "CAPATAZ",
+      "faenaId": "FAENA-DEMO-01",
+      "capatazId": null
+    },
+    {
+      "id": "OBR-001",
+      "nombre": "Valentina Vargas",
+      "correo": "obrero@smartvolt.cl",
+      "clave": "demo1234",
+      "rol": "OBRERO",
+      "faenaId": "FAENA-DEMO-01",
+      "capatazId": "CAP-001"
+    }
+  ]
+}
