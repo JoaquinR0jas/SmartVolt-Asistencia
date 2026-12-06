@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.util.Baliza
@@ -149,7 +148,7 @@ class AsistenciaViewModel(
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
                         jornada = Fechas.estadoJornada(marcas),
-                        deCache = repositorio.leyoDeCache(),
+                        deCache = false,
                         error = null
                     )
                 }
@@ -157,7 +156,10 @@ class AsistenciaViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        error = error.message ?: "No se pudieron leer las marcas locales."
+                    )
                 }
             }
         }
@@ -232,7 +234,7 @@ class AsistenciaViewModel(
                 _uiState.update {
                     it.copy(
                         mensaje = "No se pudo verificar la presencia. Intenta de nuevo.",
-                        error = mensajeDeRed(error)
+                        error = error.message
                     )
                 }
             } finally {
@@ -248,7 +250,7 @@ class AsistenciaViewModel(
     // Registra la salida de la entrada que está abierta.
     fun registrarSalida() = registrar(Asistencia.TYPE_CHECK_OUT)
 
-    // Revisa la jornada y guarda la marca en el servidor
+    // Revisa la jornada y guarda la marca localmente
     private fun registrar(tipo: String) {
         val estado = _uiState.value
         if (estado.guardando) return
@@ -291,8 +293,8 @@ class AsistenciaViewModel(
                     beaconId = escaneo.beaconId,
                     rssi = escaneo.rssi,
                     mockSignal = lectura.simulada,
-                    // Se guarda como sincronizada: el POST se hace antes de llegar a la caché.
-                    syncState = Asistencia.SYNCED
+                    // Room es la fuente principal: la marca nace pendiente de envío.
+                    syncState = Asistencia.PENDING_SYNC
                 )
                 repositorio.guardarAsistencia(marca)
 
@@ -308,19 +310,19 @@ class AsistenciaViewModel(
                         ultimaMarca = marca,
                         error = null,
                         mensaje = "$nombre registrada a las ${Fechas.hora(marca.timestampMillis)}. " +
-                            "Guardada en el servidor."
+                            "Marca guardada. Pendiente de sincronizar."
                     )
                 }
-                // Refresca la jornada y las marcas con lo que quedó en el servidor.
+                // Refresca la jornada y las marcas con lo que quedó en Room.
                 cargar()
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (error: Exception) {
-                // El error va en la tarjeta roja; no se guarda nada en la caché.
+                // El error va en la tarjeta roja; la marca no se pierde de Room.
                 _uiState.update {
                     it.copy(
                         mensaje = null,
-                        error = mensajeDeRed(error)
+                        error = error.message ?: "No se pudo guardar la marca en el teléfono."
                     )
                 }
             } finally {

@@ -20,8 +20,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,9 +37,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,6 +70,7 @@ fun UsuariosView(
     viewModel: UsuariosViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
+    var restablecerUsuario by remember { mutableStateOf<Usuario?>(null) }
 
     // Nombre del capataz a partir de su id, para mostrarlo en la lista.
     // Si el id no está en la lista (por ejemplo, un capataz desactivado), se
@@ -192,7 +199,9 @@ fun UsuariosView(
                             usuario = usuario,
                             capataz = nombreCapataz(usuario.capatazId),
                             puedeDesactivar = !soloLectura && !esPropia,
-                            onDesactivar = { viewModel.desactivar(usuario.id) }
+                            puedeRestablecer = !soloLectura,
+                            onDesactivar = { viewModel.desactivar(usuario.id) },
+                            onRestablecer = { restablecerUsuario = usuario }
                         )
                     }
                 }
@@ -334,6 +343,50 @@ fun UsuariosView(
             }
         }
     }
+
+    restablecerUsuario?.let { usuario ->
+        var clave by remember(usuario.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { restablecerUsuario = null },
+            title = { Text("Restablecer clave") },
+            text = {
+                Column {
+                    Text(
+                        text = "Asigna una clave temporal a ${usuario.nombre}. " +
+                            "La clave se guarda como hash en este teléfono.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = clave,
+                        onValueChange = { clave = it },
+                        label = { Text("Clave temporal") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.restablecerClave(usuario.id, clave)
+                        restablecerUsuario = null
+                    },
+                    enabled = clave.length >= 6
+                ) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { restablecerUsuario = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -342,7 +395,9 @@ private fun TarjetaUsuario(
     usuario: Usuario,
     capataz: String,
     puedeDesactivar: Boolean,
-    onDesactivar: () -> Unit
+    puedeRestablecer: Boolean,
+    onDesactivar: () -> Unit,
+    onRestablecer: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -390,8 +445,25 @@ private fun TarjetaUsuario(
             }
             if (usuario.activo && puedeDesactivar) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onDesactivar) {
-                    Text("Desactivar")
+                Row {
+                    OutlinedButton(onClick = onDesactivar) {
+                        Text("Desactivar")
+                    }
+                    if (puedeRestablecer) {
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = onRestablecer) {
+                            Icon(Icons.Outlined.Key, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Restablecer clave")
+                        }
+                    }
+                }
+            } else if (puedeRestablecer) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onRestablecer) {
+                    Icon(Icons.Outlined.Key, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Restablecer clave")
                 }
             }
         }

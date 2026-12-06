@@ -1,9 +1,10 @@
 package cl.smartvolt.asistencia.datos.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// Copia local de la faena para poder mostrarla sin conexión.
+// Faena local: Room es la fuente principal y el backend opcional la recibe por PUT.
 @Entity(tableName = "faenas")
 data class FaenaLocal(
     @PrimaryKey val siteId: String,
@@ -16,7 +17,8 @@ data class FaenaLocal(
     val active: Boolean
 )
 
-// Copia local de una marca de asistencia.
+// Marca de asistencia guardada primero en el teléfono. syncState vale
+// PENDIENTE hasta que WorkManager confirma el envío al backend.
 @Entity(tableName = "asistencias")
 data class AsistenciaLocal(
     @PrimaryKey val id: String,
@@ -33,7 +35,7 @@ data class AsistenciaLocal(
     val syncState: String
 )
 
-// Copia local de una solicitud de horas extra.
+// Solicitud de horas extra creada y decidida localmente.
 @Entity(tableName = "solicitudes")
 data class SolicitudLocal(
     @PrimaryKey val approvalId: String,
@@ -47,17 +49,23 @@ data class SolicitudLocal(
     val status: String,
     val reason: String?,
     val decisionNote: String?,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val syncState: String
 )
 
-// Copia local de un usuario de la faena.
-@Entity(tableName = "usuarios")
+// Usuario local con la clave guardada como hash PBKDF2, nunca en texto plano.
+@Entity(
+    tableName = "usuarios",
+    indices = [Index(value = ["correo"], unique = true)]
+)
 data class UsuarioLocal(
     @PrimaryKey val id: String,
     val nombre: String,
     val correo: String,
+    val claveHash: String,
     val rol: String,
     val faenaId: String,
     val capatazId: String?,
-    val activo: Boolean
+    val activo: Boolean,
+    val creadoMillis: Long
 )

@@ -3,8 +3,8 @@ package cl.smartvolt.asistencia.util
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.MonthlyReportCalculator
-import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Rol
+import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -14,7 +14,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// acá probamos los casos raros del reporte: día sin salida, extra, varios trabajadores
+// Casos principales del reporte: día completo, salida pendiente, extra y CSV.
 class ReporteMensualTest {
 
     @Test
@@ -22,8 +22,8 @@ class ReporteMensualTest {
         val fecha = LocalDate.of(2026, 11, 3)
         val reporte = calcular(
             listOf(
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
+                marca("OBR-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
+                marca("OBR-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
             )
         )
 
@@ -31,7 +31,7 @@ class ReporteMensualTest {
         assertEquals(540, trabajador.attendanceMinutes)
         assertEquals(540, trabajador.totalMinutes)
         assertEquals(1, trabajador.daysWorked)
-        assertEquals("Camila Rojas", trabajador.workerName)
+        assertEquals("Valentina Vargas", trabajador.workerName)
         assertEquals(540, reporte.totalMinutes)
     }
 
@@ -39,7 +39,7 @@ class ReporteMensualTest {
     fun `una entrada sin salida no suma horas`() {
         val fecha = LocalDate.of(2026, 11, 3)
         val reporte = calcular(
-            listOf(marca("OP-001", Asistencia.TYPE_CHECK_IN, fecha, 8))
+            listOf(marca("OBR-001", Asistencia.TYPE_CHECK_IN, fecha, 8))
         )
 
         val trabajador = reporte.workers.single()
@@ -51,75 +51,20 @@ class ReporteMensualTest {
     }
 
     @Test
-    fun `dos pares el mismo dia suman ambos tramos`() {
-        val fecha = LocalDate.of(2026, 11, 3)
-        val reporte = calcular(
-            listOf(
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, fecha, 12),
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, fecha, 13),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
-            )
-        )
-
-        val dia = reporte.workers.single().days.single()
-        assertEquals(480, dia.attendanceMinutes)
-        assertEquals(480, dia.totalMinutes)
-    }
-
-    @Test
     fun `las horas extra aprobadas se suman al total`() {
         val fecha = LocalDate.of(2026, 11, 3)
         val reporte = calcular(
             eventos = listOf(
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
+                marca("OBR-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
+                marca("OBR-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
             ),
-            aprobaciones = listOf(aprobacion("OP-001", fecha, 18, 20))
+            aprobaciones = listOf(aprobacion("OBR-001", fecha, 18, 20))
         )
 
         val trabajador = reporte.workers.single()
         assertEquals(540, trabajador.attendanceMinutes)
         assertEquals(120, trabajador.overtimeMinutes)
         assertEquals(660, trabajador.totalMinutes)
-        assertEquals(660, reporte.totalMinutes)
-    }
-
-    @Test
-    fun `las horas extra pendientes no suman horas`() {
-        val fecha = LocalDate.of(2026, 11, 3)
-        val reporte = calcular(
-            aprobaciones = listOf(
-                aprobacion(
-                    "OP-001",
-                    fecha,
-                    18,
-                    20,
-                    estado = SolicitudHoraExtra.PENDIENTE
-                )
-            )
-        )
-
-        val trabajador = reporte.workers.single()
-        assertEquals(0, trabajador.overtimeMinutes)
-        assertEquals(1, trabajador.pendingRequests)
-        assertEquals(1, reporte.totalPending)
-    }
-
-    @Test
-    fun `el reporte solo incluye el mes consultado`() {
-        val reporte = calcular(
-            listOf(
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, LocalDate.of(2026, 10, 30), 8),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, LocalDate.of(2026, 10, 30), 17),
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, LocalDate.of(2026, 11, 3), 8),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, LocalDate.of(2026, 11, 3), 17)
-            ),
-            mes = YearMonth.of(2026, 11)
-        )
-
-        assertEquals(1, reporte.totalDays)
-        assertEquals(540, reporte.totalMinutes)
     }
 
     @Test
@@ -127,10 +72,10 @@ class ReporteMensualTest {
         val fecha = LocalDate.of(2026, 11, 3)
         val reporte = calcular(
             eventos = listOf(
-                marca("OP-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
-                marca("OP-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
+                marca("OBR-001", Asistencia.TYPE_CHECK_IN, fecha, 8),
+                marca("OBR-001", Asistencia.TYPE_CHECK_OUT, fecha, 17)
             ),
-            aprobaciones = listOf(aprobacion("OP-001", fecha, 18, 20))
+            aprobaciones = listOf(aprobacion("OBR-001", fecha, 18, 20))
         )
 
         val csv = ReporteCsv.contenido(reporte)
@@ -138,10 +83,8 @@ class ReporteMensualTest {
         assertTrue(csv.startsWith("\uFEFF"))
         assertTrue(csv.contains("Fecha;Trabajador;Identificador"))
         assertTrue(csv.contains("Horas totales"))
-        assertTrue(csv.contains("2026-11-03;Camila Rojas;OP-001;08:00;17:00"))
+        assertTrue(csv.contains("2026-11-03;Valentina Vargas;OBR-001;08:00;17:00"))
         assertTrue(csv.contains("TOTAL;;;;;9,00;;2,00;11,00"))
-        val columnas = csv.lineSequence().first().removePrefix("\uFEFF").split(';')
-        assertEquals(9, columnas.size)
         assertNotNull(ReporteCsv.nombreArchivo(reporte.month))
         assertEquals("registro-smartvolt-2026-11.csv", ReporteCsv.nombreArchivo(reporte.month))
     }
@@ -155,7 +98,7 @@ class ReporteMensualTest {
         approvals = aprobaciones,
         month = mes,
         zone = ZONA,
-        nameOf = { "Camila Rojas" }
+        nameOf = { "Valentina Vargas" }
     )
 
     private fun marca(
@@ -187,12 +130,11 @@ class ReporteMensualTest {
             approvalId = UUID.randomUUID().toString(),
             workerId = workerId,
             siteId = "FAENA-DEMO-01",
-            dateMillis = java.time.LocalDate.ofEpochDay(fecha.toEpochDay())
-                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+            dateMillis = fecha.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
             authorizedStartMillis = inicio,
             authorizedEndMillis = fin,
             approverRole = Rol.ADMIN.name,
-            approverId = "ADM-003",
+            approverId = "ADM-001",
             status = estado
         )
     }

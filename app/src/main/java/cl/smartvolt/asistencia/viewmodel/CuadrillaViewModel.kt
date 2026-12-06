@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
@@ -76,7 +75,7 @@ class CuadrillaViewModel(
                         cargando = false,
                         obreros = obreros,
                         ultimasMarcas = ultimas,
-                        deCache = repositorio.leyoDeCache(),
+                        deCache = false,
                         error = null
                     )
                 }
@@ -84,7 +83,10 @@ class CuadrillaViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        error = error.message ?: "No se pudo leer la cuadrilla local."
+                    )
                 }
             }
         }

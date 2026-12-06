@@ -485,15 +485,15 @@ fun AsistenciaView(
                             )
                             Text(
                                 text = if (estado.pendientes == 0) {
-                                    "Marcas guardadas en el servidor."
+                                    "Marcas guardadas en el teléfono."
                                 } else {
-                                    "Marcas locales: ${estado.pendientes}."
+                                    "Pendientes de sincronizar: ${estado.pendientes}."
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
                         StatusPill(
-                            text = if (estado.pendientes == 0) "Guardada" else "Local",
+                            text = if (estado.pendientes == 0) "Sincronizada" else "Pendiente",
                             tone = if (estado.pendientes == 0) StatusTone.OK else StatusTone.WARNING
                         )
                     }

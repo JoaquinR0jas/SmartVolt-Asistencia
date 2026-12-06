@@ -7,7 +7,7 @@ import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
 
 // Conversiones entre los modelos de la app y las tablas locales de Room.
-// Hay que pasar todos los campos: si falta uno, la caché mezcla datos viejos.
+// Hay que pasar todos los campos: si falta uno, el dato local queda incompleto.
 
 // De dominio a tabla local (lo que se guarda en Room).
 fun Faena.aLocal(): FaenaLocal = FaenaLocal(
@@ -33,7 +33,7 @@ fun FaenaLocal.aDominio(): Faena = Faena(
 )
 
 // La asistencia guarda coordenadas y datos de la baliza; se copian tal cual
-// para que la caché y el reporte offline no pierdan esa evidencia.
+// para que el reporte local no pierda esa evidencia.
 fun Asistencia.aLocal(): AsistenciaLocal = AsistenciaLocal(
     id = id,
     workerId = workerId,
@@ -76,7 +76,8 @@ fun SolicitudHoraExtra.aLocal(): SolicitudLocal = SolicitudLocal(
     status = status,
     reason = reason,
     decisionNote = decisionNote,
-    createdAtMillis = createdAtMillis
+    createdAtMillis = createdAtMillis,
+    syncState = syncState
 )
 
 fun SolicitudLocal.aDominio(): SolicitudHoraExtra = SolicitudHoraExtra(
@@ -91,17 +92,24 @@ fun SolicitudLocal.aDominio(): SolicitudHoraExtra = SolicitudHoraExtra(
     status = status,
     reason = reason,
     decisionNote = decisionNote,
-    createdAtMillis = createdAtMillis
+    createdAtMillis = createdAtMillis,
+    syncState = syncState
 )
 
-fun Usuario.aLocal(): UsuarioLocal = UsuarioLocal(
+// El hash de la clave se pasa aparte: el modelo de dominio no lo expone a la UI.
+fun Usuario.aLocal(
+    claveHash: String = "",
+    creadoMillis: Long = System.currentTimeMillis()
+): UsuarioLocal = UsuarioLocal(
     id = id,
     nombre = nombre,
     correo = correo,
+    claveHash = claveHash,
     rol = rol.name,
     faenaId = faenaId,
     capatazId = capatazId,
-    activo = activo
+    activo = activo,
+    creadoMillis = creadoMillis
 )
 
 // De tabla local a dominio (lo que se muestra en pantalla). Si el rol guardado

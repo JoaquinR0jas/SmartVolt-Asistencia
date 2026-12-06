@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.MonthlyReport
 import cl.smartvolt.asistencia.modelo.MonthlyReportCalculator
@@ -28,7 +27,7 @@ data class ReporteUiState(
     val error: String? = null
 )
 
-// Arma el reporte mensual de la faena con datos traídos del servidor
+// Arma el reporte mensual de la faena con los datos locales de Room
 class ReporteViewModel(
     private val repositorio: Repositorio
 ) : ViewModel() {
@@ -89,7 +88,7 @@ class ReporteViewModel(
                             reporte = reporte,
                             cargando = false,
                             siteName = faena?.name ?: "Faena no configurada",
-                            deCache = repositorio.leyoDeCache(),
+                            deCache = false,
                             error = null
                         )
                     }
@@ -98,7 +97,10 @@ class ReporteViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        error = error.message ?: "No se pudo armar el reporte local."
+                    )
                 }
             }
         }

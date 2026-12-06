@@ -2,9 +2,9 @@ package cl.smartvolt.asistencia.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.smartvolt.asistencia.datos.AuthRepository
 import cl.smartvolt.asistencia.datos.Contenedor
-import cl.smartvolt.asistencia.datos.mensajeDeLogin
+import cl.smartvolt.asistencia.datos.Repositorio
+import cl.smartvolt.asistencia.datos.ResultadoAutenticacion
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,13 +25,13 @@ data class LoginUiState(
     val sesionIniciada: Boolean = false
 )
 
-// Autentica contra el backend. Ya no valida contra listas locales de demo.
+// Autentica contra la tabla local de usuarios. No llama al backend.
 class LoginViewModel(
-    private val authRepository: AuthRepository
+    private val repositorio: Repositorio
 ) : ViewModel() {
 
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
-    constructor() : this(Contenedor.auth)
+    constructor() : this(Contenedor.repositorio)
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
@@ -50,7 +50,20 @@ class LoginViewModel(
         _uiState.update { it.copy(contrasena = valor, errorContrasena = "", mensaje = "") }
     }
 
-    // Valida el formulario y pide el token al backend.
+    // Rellena el formulario con una de las cuentas de demostración.
+    fun usarCuenta(correo: String, clave: String) {
+        _uiState.update {
+            it.copy(
+                correo = correo,
+                contrasena = clave,
+                errorCorreo = "",
+                errorContrasena = "",
+                mensaje = ""
+            )
+        }
+    }
+
+    // Valida el formulario y autentica contra Room.
     fun ingresar() {
         val estado = _uiState.value
         if (estado.cargando) return
@@ -84,17 +97,39 @@ class LoginViewModel(
                 it.copy(cargando = true, mensaje = "", mensajeEsError = false)
             }
             try {
-                val respuesta = authRepository.login(estado.correo.trim(), estado.contrasena)
-                // Limpia la caché anterior para no mezclar datos de otra sesión.
-                runCatching { Contenedor.repositorio.limpiarCache() }
-                Sesion.iniciar(respuesta.usuario, respuesta.token)
-                _uiState.update {
-                    it.copy(
-                        cargando = false,
-                        sesionIniciada = true,
-                        mensaje = "Bienvenido, ${respuesta.usuario.nombre}.",
-                        mensajeEsError = false
+                when (
+                    val resultado = repositorio.autenticar(
+                        estado.correo.trim(),
+                        estado.contrasena
                     )
+                ) {
+                    is ResultadoAutenticacion.Exito -> {
+                        Sesion.iniciar(resultado.usuario)
+                        _uiState.update {
+                            it.copy(
+                                cargando = false,
+                                sesionIniciada = true,
+                                mensaje = "Bienvenido, ${resultado.usuario.nombre}.",
+                                mensajeEsError = false
+                            )
+                        }
+                    }
+
+                    ResultadoAutenticacion.CredencialesInvalidas -> _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            mensaje = "Correo o contraseña incorrectos.",
+                            mensajeEsError = true
+                        )
+                    }
+
+                    ResultadoAutenticacion.CuentaDesactivada -> _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            mensaje = "La cuenta está desactivada.",
+                            mensajeEsError = true
+                        )
+                    }
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado
@@ -102,7 +137,7 @@ class LoginViewModel(
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        mensaje = mensajeDeLogin(error),
+                        mensaje = "No se pudo iniciar sesión. Intenta de nuevo.",
                         mensajeEsError = true
                     )
                 }

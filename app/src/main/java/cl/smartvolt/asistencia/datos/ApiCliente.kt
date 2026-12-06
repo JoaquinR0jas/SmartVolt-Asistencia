@@ -1,17 +1,15 @@
 package cl.smartvolt.asistencia.datos
 
 import cl.smartvolt.asistencia.BuildConfig
-import cl.smartvolt.asistencia.util.Sesion
 import java.util.concurrent.TimeUnit
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
-// Crea el cliente Retrofit una sola vez por proceso. La URL base viene de
-// BuildConfig.API_BASE_URL, pero el interceptor ServidorInterceptor la reescribe
-// con la URL guardada por el usuario en la pantalla de login.
+// Crea el cliente Retrofit del backend opcional de sincronización. La URL base
+// viene de BuildConfig.API_BASE_URL y ServidorInterceptor la reescribe con la
+// URL guardada por el usuario. No se envía Authorization.
 object ApiCliente {
 
     fun crear(
@@ -24,20 +22,6 @@ object ApiCliente {
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
-            redactHeader("Authorization")
-        }
-
-        // Agrega el token de la sesión a cada petición autenticada.
-        val autorizacion = Interceptor { cadena ->
-            val token = Sesion.token
-            val peticion = if (token.isNullOrBlank()) {
-                cadena.request()
-            } else {
-                cadena.request().newBuilder()
-                    .header("Authorization", "Bearer $token")
-                    .build()
-            }
-            cadena.proceed(peticion)
         }
 
         val constructor = OkHttpClient.Builder()
@@ -50,12 +34,11 @@ object ApiCliente {
             constructor.addInterceptor(ServidorInterceptor())
         }
 
-        val cliente = constructor.addInterceptor(autorizacion).build()
         val url = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
 
         return Retrofit.Builder()
             .baseUrl(url)
-            .client(cliente)
+            .client(constructor.build())
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)

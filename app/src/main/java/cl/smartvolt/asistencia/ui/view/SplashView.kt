@@ -151,8 +151,8 @@ fun SplashView(onContinuar: () -> Unit) {
                         )
                         FeatureRow(
                             icon = Icons.Outlined.CloudOff,
-                            title = "Caché local",
-                            description = "Consultas sin conexión con los últimos datos."
+                            title = "Datos en el teléfono",
+                            description = "La app funciona sin conexión y sincroniza después."
                         )
                         Spacer(Modifier.height(32.dp))
                         // PIE

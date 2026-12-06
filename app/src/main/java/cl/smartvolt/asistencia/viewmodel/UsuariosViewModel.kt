@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.NuevoUsuario
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.util.Sesion
@@ -45,7 +44,7 @@ data class UsuariosUiState(
         get() = filtroRol?.let { rol -> usuarios.filter { it.rol == rol } } ?: usuarios
 }
 
-// Lista, crea y desactiva usuarios contra el backend.
+// Lista, crea, desactiva y restablece claves de usuarios en Room.
 class UsuariosViewModel(
     private val repositorio: Repositorio
 ) : ViewModel() {
@@ -72,7 +71,7 @@ class UsuariosViewModel(
                     it.copy(
                         cargando = false,
                         usuarios = usuarios,
-                        deCache = repositorio.leyoDeCache(),
+                        deCache = false,
                         error = null
                     )
                 }
@@ -80,7 +79,10 @@ class UsuariosViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(cargando = false, error = mensajeDeRed(error))
+                    it.copy(
+                        cargando = false,
+                        error = error.message ?: "No se pudieron leer los usuarios locales."
+                    )
                 }
             }
         }
@@ -115,12 +117,12 @@ class UsuariosViewModel(
         _uiState.update { it.copy(capatazId = id, errorCapataz = "", mensaje = null) }
     }
 
-    // El filtro es solo visual: no vuelve a pedir datos al servidor.
+    // El filtro es solo visual: no vuelve a leer la base.
     fun filtrarPorRol(valor: Rol?) {
         _uiState.update { it.copy(filtroRol = valor) }
     }
 
-    // Valida el formulario y crea un OBRERO o CAPATAZ.
+    // Valida el formulario y crea un OBRERO, CAPATAZ o SUPERVISOR local.
     fun crear() {
         val estado = _uiState.value
         if (estado.guardando) return
@@ -199,7 +201,7 @@ class UsuariosViewModel(
                 _uiState.update {
                     it.copy(
                         guardando = false,
-                        mensaje = mensajeDeRed(error),
+                        mensaje = error.message ?: "No se pudo crear el usuario.",
                         mensajeEsError = true
                     )
                 }
@@ -207,7 +209,7 @@ class UsuariosViewModel(
         }
     }
 
-    // Baja lógica: el backend marca activo=false.
+    // Baja lógica: el usuario queda inactivo y no puede iniciar sesión.
     fun desactivar(id: String) {
         // El administrador no puede desactivar su propia cuenta, porque perdería
         // el acceso de inmediato. El aviso queda visible en la pantalla.
@@ -231,7 +233,49 @@ class UsuariosViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(mensaje = mensajeDeRed(error), mensajeEsError = true)
+                    it.copy(
+                        mensaje = error.message ?: "No se pudo desactivar el usuario.",
+                        mensajeEsError = true
+                    )
+                }
+            }
+        }
+    }
+
+    // Restablece la clave local de cualquier cuenta. Es la vía de recuperación
+    // que reemplaza al correo, que queda fuera de esta etapa.
+    fun restablecerClave(id: String, nuevaClave: String) {
+        if (nuevaClave.length < 6) {
+            _uiState.update {
+                it.copy(
+                    mensaje = "La clave temporal debe tener al menos 6 caracteres.",
+                    mensajeEsError = true
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val hecho = repositorio.restablecerClave(id, nuevaClave)
+                _uiState.update {
+                    it.copy(
+                        mensaje = if (hecho) {
+                            "Clave temporal restablecida."
+                        } else {
+                            "No se pudo restablecer la clave."
+                        },
+                        mensajeEsError = !hecho
+                    )
+                }
+                cargar()
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        mensaje = error.message ?: "No se pudo restablecer la clave.",
+                        mensajeEsError = true
+                    )
                 }
             }
         }
