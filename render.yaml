@@ -9,15 +9,9 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: SMARTVOLT_DB_PATH
-        value: /tmp/smartvolt-usuarios.db
-      - key: ADMIN_NOMBRE
-        value: Joaquin Rojas
-      - key: ADMIN_CORREO
-        value: joaq.rojasl@duocuc.cl
-      - key: ADMIN_CLAVE
-        value: admin1234
+        value: /tmp/smartvolt.db
       - key: JAVA_TOOL_OPTIONS
         value: -Xms64m -Xmx256m
     # El plan free no tiene disco persistente. La base se reinicia con cada
-    # despliegue o suspension: al arrancar se vuelven a crear solo la faena por
-    # defecto y el administrador inicial. No se cargan datos de ejemplo.
+    # despliegue o suspension: al arrancar se vuelve a crear solo la faena por
+    # defecto. No hay usuarios ni datos de ejemplo.
