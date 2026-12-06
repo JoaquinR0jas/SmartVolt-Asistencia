@@ -126,7 +126,7 @@ fun SplashView(onContinuar: () -> Unit) {
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "SmartVolt",
+                            text = "Svolt",
                             style = MaterialTheme.typography.displaySmall,
                             color = Color.White,
                             textAlign = TextAlign.Center
@@ -157,7 +157,7 @@ fun SplashView(onContinuar: () -> Unit) {
                         Spacer(Modifier.height(32.dp))
                         // PIE
                         Text(
-                            text = "SmartVolt Asistencia",
+                            text = "Svolt",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White.copy(alpha = 0.72f)
                         )

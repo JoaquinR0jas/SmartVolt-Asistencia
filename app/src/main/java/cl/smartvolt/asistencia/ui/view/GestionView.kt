@@ -193,7 +193,7 @@ fun GestionView(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
                         Text(
-                            text = "Sesión activa en SmartVolt.",
+                            text = "Sesión activa en Svolt.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

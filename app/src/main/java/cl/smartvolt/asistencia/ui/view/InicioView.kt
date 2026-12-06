@@ -127,7 +127,7 @@ fun InicioView(
                     SmartVoltMark(size = 40.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("SmartVolt", style = MaterialTheme.typography.titleMedium)
+                        Text("Svolt", style = MaterialTheme.typography.titleMedium)
                         SectionLabel(text = usuario.rol.etiqueta)
                     }
                     IconButton(onClick = viewModel::cargar) {

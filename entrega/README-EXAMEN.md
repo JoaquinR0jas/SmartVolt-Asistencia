@@ -1,4 +1,4 @@
-# SmartVolt - Entrega EFT
+# Svolt - Entrega EFT
 
 ## Integrantes
 
@@ -6,7 +6,7 @@ Joaquín Rojas, Julián Silva y Valentina Vargas.
 
 ## Descripción
 
-SmartVolt es una aplicación Android para registrar asistencia en faenas. Permite marcar entrada y salida con GPS y Bluetooth, respetar una geocerca, pedir horas extra, revisar la cuadrilla y exportar el reporte mensual en CSV y PDF.
+Svolt es una aplicación Android para registrar asistencia en faenas. Permite marcar entrada y salida con GPS y Bluetooth, respetar una geocerca, pedir horas extra, revisar la cuadrilla y exportar el reporte mensual en CSV y PDF.
 
 La aplicación funciona sin backend. Los usuarios, la faena, las marcas y las solicitudes se guardan en Room dentro del teléfono. El backend Spring Boot es opcional y sirve para sincronizar.
 
@@ -65,7 +65,7 @@ http://localhost:8080/swagger-ui/index.html
 
 Sin backend:
 
-1. Instala `SmartVolt-Asistencia.apk`.
+1. Instala `Svolt-Asistencia.apk`.
 2. Inicia sesión con una cuenta local.
 3. Usa la app normalmente.
 
@@ -154,7 +154,7 @@ gradlew.bat clean test bootJar
 
 ## Archivos de la entrega
 
-- `SmartVolt-Asistencia.apk`: aplicación firmada.
+- `Svolt-Asistencia.apk`: aplicación firmada.
 - `smartvolt-api.jar`: backend de sincronización.
 - `run-backend.bat`: arranque con Java.
 - `README-EJECUCION.md`: pasos para otro PC y teléfono.

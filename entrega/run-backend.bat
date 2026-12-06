@@ -22,7 +22,7 @@ set "SMARTVOLT_DB_PATH=%TEMP%\smartvolt-sync.db"
 set "FAENA_DEFAULT=FAENA-DEMO-01"
 
 echo.
-echo SmartVolt - backend de sincronizacion
+echo Svolt - backend de sincronizacion
 echo.
 echo La app funciona sin este backend. Este proceso solo sincroniza.
 echo.

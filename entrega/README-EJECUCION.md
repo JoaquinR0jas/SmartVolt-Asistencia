@@ -1,13 +1,13 @@
-# Cómo ejecutar SmartVolt
+# Cómo ejecutar Svolt
 
-SmartVolt tiene dos formas de uso:
+Svolt tiene dos formas de uso:
 
 1. Solo la app. Funciona sin backend, con las cuentas y la faena guardadas en el teléfono.
 2. La app con backend. El backend es opcional y sirve para sincronizar marcas, solicitudes y la faena.
 
 ## 1. Lo más rápido: solo la app
 
-1. Instala `SmartVolt-Asistencia.apk` en el teléfono.
+1. Instala `Svolt-Asistencia.apk` en el teléfono.
 2. Abre la aplicación.
 3. Inicia sesión con una de las cuentas locales:
 
@@ -192,7 +192,7 @@ usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
 
 | Archivo | Uso |
 |---|---|
-| SmartVolt-Asistencia.apk | Aplicación Android firmada |
+| Svolt-Asistencia.apk | Aplicación Android firmada |
 | smartvolt-api.jar | Backend opcional de sincronización |
 | run-backend.bat | Arranca el backend con Java |
 | README-EJECUCION.md | Este documento |

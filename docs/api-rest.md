@@ -1,4 +1,4 @@
-# API de sincronización SmartVolt
+# API de sincronización Svolt
 
 El backend es opcional. La app funciona sin él y guarda todo en Room.
 

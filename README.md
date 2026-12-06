@@ -1,4 +1,4 @@
-# SmartVolt
+# Svolt
 
 Aplicación Android de asistencia en terreno con geocerca, Bluetooth, horas extra y reporte mensual.
 
@@ -51,7 +51,7 @@ http://localhost:8080/swagger-ui/index.html
 
 ### Solo la app
 
-Instala `SmartVolt-Asistencia.apk` y entra con una de las tres cuentas. No necesitas backend.
+Instala `Svolt-Asistencia.apk` y entra con una de las tres cuentas. No necesitas backend.
 
 ### Backend con Java
 
