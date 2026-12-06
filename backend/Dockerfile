@@ -28,6 +28,7 @@ RUN mkdir -p /data && chown -R smartvolt:smartvolt /data /app
 USER smartvolt
 
 ENV SMARTVOLT_DB_PATH=/data/smartvolt.db
+ENV FAENA_DEFAULT=FAENA-DEMO-01
 
 VOLUME ["/data"]
 EXPOSE 8080
