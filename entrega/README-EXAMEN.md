@@ -158,7 +158,7 @@ gradlew.bat clean test bootJar
 - `smartvolt-api.jar`: backend de sincronización.
 - `run-backend.bat`: arranque con Java.
 - `README-EJECUCION.md`: pasos para otro PC y teléfono.
-- Guía simple y guion de exposición.
+- `Svolt-Guion-Exposicion.docx` y `.pdf`: guion de exposición.
 
 ## Limitaciones
 

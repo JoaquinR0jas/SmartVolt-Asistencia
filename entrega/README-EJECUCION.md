@@ -198,4 +198,4 @@ usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
 | README-EJECUCION.md | Este documento |
 | README-EXAMEN.md | Resumen para la entrega |
 | SmartVolt-Guia-Simple.docx / .pdf | Guía general |
-| SmartVolt-Guion-Exposicion.docx / .pdf | Guion de la presentación |
+| Svolt-Guion-Exposicion.docx / .pdf | Guion de la presentación |
