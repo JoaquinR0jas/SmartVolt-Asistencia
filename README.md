@@ -207,6 +207,28 @@ Para apuntar a un teléfono físico o a producción:
 .\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://mi-servicio.onrender.com/
 ```
 
+### Ejecución desde la entrega
+
+La carpeta `entrega/` trae lo necesario para probar sin compilar:
+
+- `SmartVolt-Asistencia.apk`, el APK release firmado.
+- `smartvolt-api.jar`, el backend con Swagger.
+- `run-backend.bat`, que arranca el backend en Windows con Java 17.
+- `keystore.properties` y `smartvolt-release.jks`, para recompilar el release.
+- `README-EJECUCION.md`, con los pasos para otro PC y otro teléfono.
+
+Desde PowerShell:
+
+```powershell
+cd entrega
+.\run-backend.bat
+```
+
+En otra terminal, comprobar `http://localhost:8080/api/health` y abrir
+`http://localhost:8080/swagger-ui.html`. En el teléfono, instalar el APK, tocar la fila del
+servidor y usar `http://IP_DEL_PC:8080/`. El emulador usa `http://10.0.2.2:8080/`. La guía
+completa está en [entrega/README-EJECUCION.md](entrega/README-EJECUCION.md).
+
 ### Firma release
 
 El keystore de la entrega está en `app/smartvolt-release.jks`, se versiona en Git junto con
