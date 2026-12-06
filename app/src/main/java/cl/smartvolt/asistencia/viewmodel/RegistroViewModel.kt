@@ -40,6 +40,7 @@ class RegistroViewModel(
     private val _uiState = MutableStateFlow(RegistroUiState())
     val uiState: StateFlow<RegistroUiState> = _uiState.asStateFlow()
 
+    // Al escribir se borra el error de ese campo y el mensaje anterior.
     fun actualizarNombre(valor: String) {
         _uiState.update { it.copy(nombre = valor, errorNombre = "", mensaje = "") }
     }

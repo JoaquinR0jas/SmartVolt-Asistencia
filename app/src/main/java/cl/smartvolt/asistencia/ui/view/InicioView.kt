@@ -177,7 +177,7 @@ fun InicioView(
                         TarjetaJornada(
                             estado = estado,
                             esObrero = esObrero,
-                            siteName = estado.faena.name,
+                            siteName = estado.faena?.name ?: "Faena no configurada",
                             puedeEditarFaena = esAdmin,
                             onEditarFaena = onAbrirFaena,
                             onRegistrarAsistencia = onIrAsistencia,
@@ -211,7 +211,7 @@ fun InicioView(
                     clima = estado.clima,
                     cargando = estado.climaCargando,
                     error = estado.climaError,
-                    faena = estado.faena.name
+                    faena = estado.faena?.name ?: "Faena no configurada"
                 )
 
                 Spacer(Modifier.height(16.dp))

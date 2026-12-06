@@ -31,6 +31,9 @@ public class FaenaRepositorio {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Busca una faena por siteId. Si no esta, devuelve Optional.empty.
+     */
     public Optional<Faena> buscar(String siteId) {
         return jdbc.query(
                 "SELECT siteId, name, address, latitude, longitude, radiusMeters, perimeterVersion, active "
@@ -40,6 +43,11 @@ public class FaenaRepositorio {
         ).stream().findFirst();
     }
 
+    /**
+     * UPSERT de SQLite: inserta la faena y, si el siteId ya existe, actualiza
+     * todas sus columnas. La regla de que la version no baje se valida antes en
+     * FaenaServicio, no aca.
+     */
     public void guardar(Faena faena) {
         jdbc.update("""
                 INSERT INTO faenas

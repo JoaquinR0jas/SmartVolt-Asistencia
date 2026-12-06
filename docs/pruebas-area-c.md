@@ -47,10 +47,12 @@ que el ViewModel y la interfaz no necesitan `try/catch`.
 
 `app/src/test/java/cl/smartvolt/asistencia/util/GeocercaTest.kt`
 
-Son 5 pruebas de geocerca y las 5 pasan. El proyecto completo tiene 19 pruebas, también sin fallos
-(`.\gradlew.bat testDebugUnitTest`).
+Son 5 pruebas de geocerca y las 5 pasan. El proyecto completo tiene 20 pruebas: 12 de app y 8 de
+backend, también sin fallos.
 
-Las pruebas cubren la distancia de la geocerca, el cálculo mensual y las validaciones de formularios.
+Las pruebas que quedaron cubren la distancia de la geocerca y el cálculo del reporte mensual. Las
+pruebas de formularios y de ViewModel se retiraron cuando el conjunto se redujo a 20 por decisión
+de alcance.
 
 El hardware se prueba a mano con la matriz de más abajo.
 
@@ -167,8 +169,9 @@ Room en lugar de SharedPreferences. La asistencia y las solicitudes de horas ext
 guardan en Room/SQLite (`smartvolt.db`), de modo que sobreviven al cierre de la app. Los
 ViewModels usan directamente los DAO.
 
-No se afirma que la marca está validada. Sin backend no hay validación del servidor.
-Todo evento nace como `PENDING_SYNC` y la interfaz lo dice con esas palabras.
+La marca se envía al backend, que valida el token y el rol del usuario. Si la red falla, la app
+muestra el error y no guarda una marca pendiente. No se afirma que la marca esté validada en
+terreno: el servidor confía en la hora y la ubicación que envía el teléfono.
 
 Detección de ubicación simulada. Android informa la señal cuando el sistema la conoce,
 pero eso no prueba ni descarta manipulación. Se trata como indicio para revisión, tal como
@@ -261,12 +264,13 @@ queda para teléfono físico con Locate Beacons o nRF Connect.
 ### Formulario de horas extra
 
 El obrero completa fecha, hora de inicio, hora de término y motivo. La validación vive en
-`OvertimeFormValidator`, fuera de la interfaz, con 4 pruebas unitarias. El obrero ve sus
+`Validaciones.validarHoraExtra`, fuera de la interfaz. En la versión reducida esta validación no
+tiene pruebas propias. El obrero ve sus
 solicitudes y el administrador las autoriza o rechaza; el motivo del rechazo es obligatorio.
 La decisión del administrador se guarda en la columna `decisionNote` y ya no reemplaza el
 motivo que escribió el trabajador.
 
 ### Build
 
-`testDebugUnitTest assembleDebug lintDebug` terminó con 19 pruebas y 0 fallos. Lint no
+`testDebugUnitTest assembleDebug lintDebug` terminó con 20 pruebas y 0 fallos. Lint no
 reportó errores y dejó 20 advertencias de dependencias y `UseKtx`, sin impacto funcional.

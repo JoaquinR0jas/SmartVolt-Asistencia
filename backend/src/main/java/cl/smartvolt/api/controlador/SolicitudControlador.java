@@ -34,6 +34,9 @@ public class SolicitudControlador {
         this.servicio = servicio;
     }
 
+    /**
+     * GET /api/solicitudes: lista segun el rol del usuario del token.
+     */
     @GetMapping
     public List<SolicitudHoraExtra> listar(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -42,6 +45,9 @@ public class SolicitudControlador {
         return servicio.listar(actor, siteId, workerId);
     }
 
+    /**
+     * POST /api/solicitudes: solo un OBRERO crea; nace PENDIENTE.
+     */
     @PostMapping
     public ResponseEntity<SolicitudHoraExtra> crear(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -49,6 +55,9 @@ public class SolicitudControlador {
         return ResponseEntity.status(HttpStatus.CREATED).body(servicio.crear(actor, solicitud));
     }
 
+    /**
+     * PATCH /api/solicitudes/{approvalId}: solo ADMIN aprueba o rechaza.
+     */
     @PatchMapping("/{approvalId}")
     public SolicitudHoraExtra decidir(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,

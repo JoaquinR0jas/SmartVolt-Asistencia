@@ -12,6 +12,20 @@ un OBRERO.
 
 El contrato de endpoints y JSON esta en [`../docs/api-rest.md`](../docs/api-rest.md).
 
+## Swagger UI
+
+Con el backend levantado, la documentacion se abre sin token en:
+
+| Recurso | URL |
+|---|---|
+| Swagger UI | `http://localhost:8080/swagger-ui.html` |
+| Swagger UI alternativo | `http://localhost:8080/swagger-ui/index.html` |
+| OpenAPI JSON | `http://localhost:8080/v3/api-docs` |
+| OpenAPI YAML | `http://localhost:8080/v3/api-docs.yaml` |
+
+Para probar rutas protegidas: haga login, copie el token y use **Authorize** en Swagger. Las
+rutas publicas siguen funcionando sin token.
+
 ## Requisitos
 
 - JDK 17. En este equipo: `C:\Users\juako\.jdks\jdk-17.0.20.1+1`.
@@ -30,9 +44,7 @@ backend/
     config/        DataSource SQLite, creacion de tablas y seguridad
     error/         JSON {"error": "..."} y codigos HTTP
   src/test/java/cl/smartvolt/api/
-    ApiTest.java          faenas, asistencias y solicitudes
-    UsuarioApiTest.java   login, usuarios y cuadrillas
-    EftApiTest.java       registro, recuperacion, perfil, SUPERVISOR y health/db
+    ApiTest.java          faenas, asistencias y solicitudes (8 pruebas)
   Dockerfile
 ```
 
@@ -50,8 +62,8 @@ La ruta sale de la variable `SMARTVOLT_DB_PATH`:
 | Render free | `/tmp/smartvolt-usuarios.db` (sin disco persistente) |
 
 Si la carpeta o el archivo configurado no son escribibles, el backend cae automaticamente a
-`/tmp/smartvolt.db` para no romper la API. `GET /api/health/db` muestra la ruta realmente
-usada, si existe la tabla `usuarios` y cuantas filas tiene, sin exponer claves.
+`/tmp/smartvolt.db` para no romper la API. `GET /api/health/db` (solo ADMIN) muestra la ruta
+realmente usada, si existe la tabla `usuarios` y cuantas filas tiene, sin exponer claves.
 
 Al arrancar se crean las tablas `faenas`, `asistencias`, `solicitudes_horas_extra` y
 `usuarios` si no existen. Tambien se siembra la faena `FAENA-DEMO-01` y el administrador
@@ -59,6 +71,11 @@ inicial cuando faltan. No se cargan asistencias ni solicitudes de ejemplo.
 
 El administrador se define con `ADMIN_NOMBRE`, `ADMIN_CORREO` y `ADMIN_CLAVE`; por defecto
 es Joaquin Rojas, `joaq.rojasl@duocuc.cl` y `admin1234`. Solo se crea si el correo no existe.
+`ADMIN_CLAVE` debe tener al menos 6 caracteres: si viene vacia, en blanco o mas corta, el
+arranque falla con un mensaje claro en vez de sembrar una clave inutilizable.
+
+> **Credenciales de demo:** `admin1234` es solo para presentar el proyecto. En produccion
+> cambie `ADMIN_CORREO` y `ADMIN_CLAVE`, y rote la clave antes de exponer la API.
 Las claves se guardan con BCrypt y los tokens de sesion (UUID) viven en memoria: al reiniciar
 el backend hay que volver a iniciar sesion.
 
@@ -271,14 +288,10 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat test
 ```
 
-`ApiTest`, `UsuarioApiTest` y `EftApiTest` usan `@SpringBootTest` y `MockMvc` con un archivo
-SQLite temporal creado con `Files.createTempFile`. Son 33 pruebas y cubren salud, faena
-GET/PUT, asistencia POST/GET con filtros y orden, solicitud POST/PATCH, duplicados 409,
-recursos inexistentes 404, login correcto e incorrecto, creacion de OBRERO, CAPATAZ y
-SUPERVISOR, filtros de usuarios, cuadrilla, 401 sin token, 403 por rol, correo duplicado,
-baja logica, el contrato JSON sin `claveHash`, registro publico, recuperacion con clave
-temporal, correo inexistente sin revelar la cuenta, edicion de perfil, permisos de solo
-lectura del SUPERVISOR y `GET /api/health/db`.
+`ApiTest` usa `@SpringBootTest` y `MockMvc` con un archivo SQLite temporal creado con
+`Files.createTempFile`. Son 8 pruebas y cubren faena GET/PUT (incluido el 409 cuando la
+version del perimetro baja), asistencia POST/GET con filtros y orden, solicitud POST/PATCH,
+duplicados 409, recursos inexistentes 404, metodo 405, tipo de contenido 415 y 401 sin token.
 
 ## Despliegue
 

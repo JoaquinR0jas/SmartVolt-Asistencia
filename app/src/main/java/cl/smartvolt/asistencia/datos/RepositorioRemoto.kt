@@ -8,8 +8,8 @@ import cl.smartvolt.asistencia.modelo.Usuario
 import retrofit2.HttpException
 
 // Implementación del repositorio sobre la API REST. Si la faena no existe el
-// backend responde 404 y aquí se traduce a null para que la pantalla use la
-// faena de ejemplo.
+// backend responde 404 y aquí se traduce a null para que la pantalla muestre
+// "faena no configurada" en vez de inventar datos.
 class RepositorioRemoto(
     private val api: ApiService
 ) : Repositorio {
@@ -53,9 +53,12 @@ class RepositorioRemoto(
         )
     )
 
+    // Los filtros son opcionales: null significa "todos" y se manda tal cual
+    // como query param para que el backend decida.
     override suspend fun listarUsuarios(rol: Rol?, capatazId: String?): List<Usuario> =
         api.listarUsuarios(rol?.name, capatazId)
 
+    // La cuadrilla siempre se pide por el id del capataz de la sesión.
     override suspend fun listarCuadrilla(capatazId: String): List<Usuario> =
         api.listarCuadrilla(capatazId)
 

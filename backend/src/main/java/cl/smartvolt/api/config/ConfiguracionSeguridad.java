@@ -7,8 +7,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * Hash de claves con BCrypt. No se agrega spring-boot-starter-security para no
- * activar el filtro de seguridad por defecto: la autorizacion la resuelve el
- * interceptor de /api/usuarios.
+ * activar el filtro de seguridad por defecto: la autenticacion la resuelve el
+ * interceptor de las rutas protegidas.
  */
 @Configuration
 public class ConfiguracionSeguridad {

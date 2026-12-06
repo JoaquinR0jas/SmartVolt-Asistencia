@@ -17,7 +17,7 @@ val apiUrlDebug = providers.gradleProperty("smartvoltApiUrl")
     .getOrElse("http://10.0.2.2:8080/")
     .let { if (it.endsWith("/")) it else "$it/" }
 val apiUrlRelease = providers.gradleProperty("smartvoltApiUrl")
-    .getOrElse("https://smartvolt-api.onrender.com/")
+    .getOrElse("https://smartvolt-api-joaquin.onrender.com/")
     .let { if (it.endsWith("/")) it else "$it/" }
 
 // La firma de release es opcional en compilación: si existe keystore.properties en

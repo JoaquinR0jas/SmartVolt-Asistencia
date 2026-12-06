@@ -31,6 +31,10 @@ public class AsistenciaControlador {
         this.servicio = servicio;
     }
 
+    /**
+     * GET /api/asistencias: lista con filtros opcionales y aplica el alcance
+     * por rol que resuelve el servicio.
+     */
     @GetMapping
     public List<Asistencia> listar(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -39,6 +43,9 @@ public class AsistenciaControlador {
         return servicio.listar(actor, siteId, workerId);
     }
 
+    /**
+     * POST /api/asistencias: crea una marca y responde 201.
+     */
     @PostMapping
     public ResponseEntity<Asistencia> crear(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,

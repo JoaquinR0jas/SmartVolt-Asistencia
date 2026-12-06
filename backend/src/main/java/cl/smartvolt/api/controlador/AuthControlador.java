@@ -37,21 +37,33 @@ public class AuthControlador {
         this.usuarios = usuarios;
     }
 
+    /**
+     * POST /api/auth/login: valida correo y clave y devuelve el token.
+     */
     @PostMapping("/login")
     public LoginRespuesta login(@RequestBody LoginSolicitud solicitud) {
         return autenticacion.iniciarSesion(solicitud);
     }
 
+    /**
+     * POST /api/auth/registro: crea un OBRERO y devuelve su sesion.
+     */
     @PostMapping("/registro")
     public ResponseEntity<LoginRespuesta> registro(@RequestBody RegistroSolicitud solicitud) {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarios.registrar(solicitud));
     }
 
+    /**
+     * POST /api/auth/recuperar: genera una clave temporal para la demo.
+     */
     @PostMapping("/recuperar")
     public RecuperacionRespuesta recuperar(@RequestBody RecuperacionSolicitud solicitud) {
         return usuarios.recuperar(solicitud);
     }
 
+    /**
+     * PUT /api/auth/perfil: cambia nombre, correo y clave del propio usuario.
+     */
     @PutMapping("/perfil")
     public Usuario perfil(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario usuario,
@@ -59,6 +71,9 @@ public class AuthControlador {
         return usuarios.actualizarPerfil(usuario, solicitud);
     }
 
+    /**
+     * POST /api/auth/logout: borra el token actual y responde 204.
+     */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_TOKEN) String token) {
@@ -66,6 +81,9 @@ public class AuthControlador {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * GET /api/auth/me: devuelve el usuario dueno del token.
+     */
     @GetMapping("/me")
     public Usuario me(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario usuario) {

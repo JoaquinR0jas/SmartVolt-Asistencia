@@ -2,6 +2,8 @@ package cl.smartvolt.asistencia
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -28,6 +30,23 @@ private const val RUTA_PRINCIPAL = "principal"
 fun AppNavHost() {
     val nav = rememberNavController()
     val alcance = rememberCoroutineScope()
+
+    // El usuario es observable: si se edita el perfil, el encabezado se actualiza
+    // sin tener que cerrar sesión.
+    val usuarioActual by Sesion.usuarioActual.collectAsState()
+    // Cuando el repositorio detecta un 401, o cuando el usuario cierra sesión,
+    // el usuario queda en null y este efecto nos devuelve al login.
+    val sesionExpirada by Sesion.expirada.collectAsState()
+
+    LaunchedEffect(usuarioActual, sesionExpirada) {
+        val ruta = nav.currentDestination?.route
+        if ((usuarioActual == null || sesionExpirada) && ruta == RUTA_PRINCIPAL) {
+            nav.navigate(RUTA_LOGIN) {
+                popUpTo(RUTA_PRINCIPAL) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     // son tres pantallas nomás: splash, login y el contenedor con las pestañas
     NavHost(navController = nav, startDestination = RUTA_SPLASH) {
@@ -81,14 +100,10 @@ fun AppNavHost() {
 
         // CONTENEDOR CON PESTAÑAS
         composable(RUTA_PRINCIPAL) {
-            // si no hay sesión guardada lo devolvemos al login
-            val usuario = Sesion.usuario
+            // Si no hay sesión, el efecto de arriba nos devuelve al login.
+            val usuario = usuarioActual
             if (usuario == null) {
-                LaunchedEffect(Unit) {
-                    nav.navigate(RUTA_LOGIN) {
-                        popUpTo(RUTA_PRINCIPAL) { inclusive = true }
-                    }
-                }
+                // Sin sesión no dibujamos nada mientras se hace la navegación.
             } else {
                 MainContainerView(
                     usuario = usuario,
@@ -100,11 +115,8 @@ fun AppNavHost() {
                             }
                             // Borra la copia local para que otro usuario no vea estos datos.
                             runCatching { Contenedor.repositorio.limpiarCache() }
+                            // Al dejarlo en null, el efecto de arriba vuelve al login.
                             Sesion.cerrar()
-                            nav.navigate(RUTA_LOGIN) {
-                                popUpTo(RUTA_PRINCIPAL) { inclusive = true }
-                                launchSingleTop = true
-                            }
                         }
                     }
                 )

@@ -8,6 +8,7 @@ import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,6 +86,7 @@ class UsuariosViewModel(
         }
     }
 
+    // Cada actualizar limpia el error de ese campo y el mensaje general.
     fun actualizarNombre(valor: String) {
         _uiState.update { it.copy(nombre = valor, errorNombre = "", mensaje = null) }
     }
@@ -97,6 +99,7 @@ class UsuariosViewModel(
         _uiState.update { it.copy(clave = valor, errorClave = "", mensaje = null) }
     }
 
+    // Regla simple: solo un OBRERO lleva capataz. Si cambia a otro rol se limpia.
     fun seleccionarRol(valor: Rol) {
         _uiState.update {
             it.copy(
@@ -112,6 +115,7 @@ class UsuariosViewModel(
         _uiState.update { it.copy(capatazId = id, errorCapataz = "", mensaje = null) }
     }
 
+    // El filtro es solo visual: no vuelve a pedir datos al servidor.
     fun filtrarPorRol(valor: Rol?) {
         _uiState.update { it.copy(filtroRol = valor) }
     }
@@ -205,6 +209,17 @@ class UsuariosViewModel(
 
     // Baja lógica: el backend marca activo=false.
     fun desactivar(id: String) {
+        // El administrador no puede desactivar su propia cuenta, porque perdería
+        // el acceso de inmediato. El aviso queda visible en la pantalla.
+        if (id == Sesion.usuario?.id) {
+            _uiState.update {
+                it.copy(
+                    mensaje = "No puedes desactivar tu propia cuenta de administrador.",
+                    mensajeEsError = true
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 repositorio.desactivarUsuario(id)

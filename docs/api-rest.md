@@ -29,6 +29,25 @@ puede leerla pero no cambiarla.
 | Teléfono en la misma red | `http://IP_DEL_PC:8080/` |
 | Producción | La URL que entrega Render o Railway |
 
+## Documentacion interactiva (Swagger UI)
+
+La API se puede revisar y probar desde el navegador. La documentacion es publica: no hay que
+enviar token para abrirla. Las rutas protegidas si piden el Bearer al ejecutarlas.
+
+| Recurso | URL |
+|---|---|
+| Swagger UI | `http://localhost:8080/swagger-ui.html` |
+| Swagger UI alternativo | `http://localhost:8080/swagger-ui/index.html` |
+| OpenAPI JSON | `http://localhost:8080/v3/api-docs` |
+| OpenAPI YAML | `http://localhost:8080/v3/api-docs.yaml` |
+
+Pasos para probar una ruta protegida:
+
+1. Ejecutar `POST /api/auth/login` con un correo y clave validos.
+2. Copiar el `token` de la respuesta.
+3. Presionar **Authorize**, pegar el token y confirmar.
+4. Ejecutar la operacion; Swagger agrega `Authorization: Bearer <token>`.
+
 ## Endpoints
 
 ### Salud
@@ -39,7 +58,7 @@ puede leerla pero no cambiarla.
 { "status": "ok" }
 ```
 
-`GET /api/health/db`
+`GET /api/health/db` con `Authorization: Bearer <token>` (solo ADMIN)
 
 Diagnóstico de la base SQLite, pensado para verificar Render. Devuelve la ruta real del
 archivo, si la tabla `usuarios` existe y cuántas filas tiene. No expone claves ni hashes.
@@ -397,7 +416,7 @@ SQLite, un archivo `.db`. La ruta se configura con `SMARTVOLT_DB_PATH`; por defe
 
 El backend crea las tablas al arrancar y siembra la faena por defecto y el administrador
 inicial si no existen. No se cargan marcas ni solicitudes de ejemplo. `GET /api/health/db`
-muestra la ruta realmente usada, si existe la tabla `usuarios` y su conteo.
+exige Bearer de ADMIN y muestra la ruta realmente usada, si existe la tabla `usuarios` y su conteo.
 
 ## Persistencia local (Room)
 
@@ -439,10 +458,10 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat jacocoTestReport --no-configuration-cache --console=plain
 ```
 
-- 292 pruebas unitarias (JUnit 4, MockK, Robolectric y Compose UI Test).
+- 20 pruebas en total: 12 de app con JUnit 4 y 8 de backend con Spring Boot Test.
 - JaCoCo mide `viewmodel/`, `datos/`, `modelo/` y `util/`; excluye `ui/`, `MainActivity`,
   `AppNavHost`, `BuildConfig`, `R`, clases generadas por Room/KSP y `ReportePdf`.
-- Resultado: **95,35 % de líneas** y **80,0 % de ramas**.
+- Resultado: 7,01 % de líneas y 4,49 % de ramas. No alcanza el 80 % del EFT porque el conjunto se redujo a 20 pruebas por decisión de alcance.
 - Reporte HTML: `app/build/reports/jacoco/jacocoTestReport/html/index.html`.
 
 ## Firma de la entrega

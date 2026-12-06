@@ -26,6 +26,10 @@ public class AutenticacionInterceptor implements HandlerInterceptor {
         this.autenticacion = autenticacion;
     }
 
+    /**
+     * Lee el Bearer, busca el usuario y lo deja en la peticion. Si no hay token
+     * o el usuario fue dado de baja, corta con 401.
+     */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         String token = AutenticacionServicio.tokenDeCabecera(request.getHeader("Authorization"));

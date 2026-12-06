@@ -299,9 +299,19 @@ private fun Metrica(
 @Composable
 // Resumen de las marcas de un trabajador
 private fun FilaTrabajador(workerId: String, nombre: String, marcas: List<Asistencia>) {
-    val entrada = marcas.firstOrNull { it.type == Asistencia.TYPE_CHECK_IN }
+    // Para mostrar el par más reciente usamos la última entrada y la última salida.
+    val entrada = marcas.lastOrNull { it.type == Asistencia.TYPE_CHECK_IN }
     val salida = marcas.lastOrNull { it.type == Asistencia.TYPE_CHECK_OUT }
+    val ultima = marcas.maxByOrNull { it.timestampMillis }
     val pendientes = marcas.count { it.syncState == Asistencia.PENDING_SYNC }
+
+    // El estado depende de la última marca: si es entrada, la jornada sigue
+    // en curso aunque antes haya habido una salida.
+    val (textoEstado, tonoEstado) = when (ultima?.type) {
+        Asistencia.TYPE_CHECK_IN -> "Jornada en curso" to StatusTone.OK
+        Asistencia.TYPE_CHECK_OUT -> "Jornada cerrada" to StatusTone.NEUTRAL
+        else -> "Sin entrada" to StatusTone.NEUTRAL
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -332,13 +342,9 @@ private fun FilaTrabajador(workerId: String, nombre: String, marcas: List<Asiste
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = when {
-                            salida != null -> "Jornada cerrada"
-                            entrada != null -> "En faena"
-                            else -> "Sin entrada"
-                        },
+                        text = textoEstado,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = statusColor(tonoEstado)
                     )
                 }
                 StatusPill(

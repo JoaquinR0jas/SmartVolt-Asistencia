@@ -10,8 +10,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import cl.smartvolt.api.error.Prohibido;
+import cl.smartvolt.api.modelo.Rol;
+import cl.smartvolt.api.modelo.Usuario;
+import cl.smartvolt.api.seguridad.AutenticacionInterceptor;
 
 /**
  * Comprobacion rapida de que el servicio esta arriba y diagnostico de la base
@@ -31,6 +37,9 @@ public class SaludControlador {
         this.dataSource = dataSource;
     }
 
+    /**
+     * Salud basica y publica. Solo comprueba que la conexion responda.
+     */
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> salud() {
         try {
@@ -43,12 +52,15 @@ public class SaludControlador {
     }
 
     /**
-     * Diagnostico publico para Render: devuelve la ruta real del archivo
-     * SQLite, si la tabla usuarios existe y cuantas filas tiene. No incluye
-     * claves ni hashes.
+     * Diagnostico de la base SQLite. Ahora exige Bearer de ADMIN porque muestra
+     * la ruta real del archivo y cuantos usuarios hay. No incluye claves ni hashes.
      */
     @GetMapping("/health/db")
-    public Map<String, Object> saludBaseDatos() {
+    public Map<String, Object> saludBaseDatos(
+            @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor) {
+        if (actor == null || actor.rol() != Rol.ADMIN) {
+            throw new Prohibido("Solo un administrador puede ver el diagnostico de la base");
+        }
         Integer encontrada = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'usuarios'",
                 Integer.class
@@ -65,6 +77,9 @@ public class SaludControlador {
         );
     }
 
+    /**
+     * Lee la URL real del DataSource y le saca el prefijo jdbc:sqlite.
+     */
     private String rutaBaseDatos() {
         try (Connection conexion = dataSource.getConnection()) {
             String url = conexion.getMetaData().getURL();

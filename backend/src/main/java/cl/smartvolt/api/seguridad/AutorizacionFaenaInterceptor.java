@@ -13,8 +13,9 @@ import cl.smartvolt.api.modelo.Usuario;
 import cl.smartvolt.api.servicio.AutenticacionServicio;
 
 /**
- * La lectura de la faena sigue siendo publica, pero editarla exige un Bearer de
- * ADMIN. Asi el SUPERVISOR no puede cambiar la faena aunque conozca la ruta.
+ * La lectura de la faena ya exige el Bearer del interceptor de autenticacion,
+ * y editarla ademas exige rol ADMIN. Asi el SUPERVISOR no puede cambiar la
+ * faena aunque conozca la ruta.
  */
 @Component
 public class AutorizacionFaenaInterceptor implements HandlerInterceptor {
@@ -25,6 +26,10 @@ public class AutorizacionFaenaInterceptor implements HandlerInterceptor {
         this.autenticacion = autenticacion;
     }
 
+    /**
+     * Solo revisa el PUT; el resto de metodos lo deja pasar al interceptor de
+     * autenticacion. Para editar exige un usuario ADMIN.
+     */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!"PUT".equalsIgnoreCase(request.getMethod())) {

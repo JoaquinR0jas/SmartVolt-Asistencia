@@ -87,8 +87,12 @@ fun ReporteView(
         val texto = csvPendiente
         if (uri != null && texto != null) {
             val guardado = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { salida ->
-                    salida.write(texto.toByteArray(Charsets.UTF_8))
+                // Si openOutputStream devuelve null no se guardó nada: hay que
+                // tratarlo como error y no mostrar el toast de éxito.
+                val salida = context.contentResolver.openOutputStream(uri)
+                    ?: error("No se pudo abrir el archivo")
+                salida.use { flujo ->
+                    flujo.write(texto.toByteArray(Charsets.UTF_8))
                 }
             }.isSuccess
             Toast.makeText(
@@ -108,8 +112,10 @@ fun ReporteView(
         val bytes = pdfPendiente
         if (uri != null && bytes != null) {
             val guardado = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { salida ->
-                    salida.write(bytes)
+                val salida = context.contentResolver.openOutputStream(uri)
+                    ?: error("No se pudo abrir el PDF")
+                salida.use { flujo ->
+                    flujo.write(bytes)
                 }
             }.isSuccess
             Toast.makeText(

@@ -7,6 +7,9 @@ import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
 
 // Conversiones entre los modelos de la app y las tablas locales de Room.
+// Hay que pasar todos los campos: si falta uno, la caché mezcla datos viejos.
+
+// De dominio a tabla local (lo que se guarda en Room).
 fun Faena.aLocal(): FaenaLocal = FaenaLocal(
     siteId = siteId,
     name = name,
@@ -29,6 +32,8 @@ fun FaenaLocal.aDominio(): Faena = Faena(
     active = active
 )
 
+// La asistencia guarda coordenadas y datos de la baliza; se copian tal cual
+// para que la caché y el reporte offline no pierdan esa evidencia.
 fun Asistencia.aLocal(): AsistenciaLocal = AsistenciaLocal(
     id = id,
     workerId = workerId,
@@ -99,6 +104,8 @@ fun Usuario.aLocal(): UsuarioLocal = UsuarioLocal(
     activo = activo
 )
 
+// De tabla local a dominio (lo que se muestra en pantalla). Si el rol guardado
+// no existe, se usa OBRERO para no caer en una excepción.
 fun UsuarioLocal.aDominio(): Usuario = Usuario(
     id = id,
     nombre = nombre,

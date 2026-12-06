@@ -44,6 +44,11 @@ public class AutenticacionServicio {
         this.duracionMillis = Math.max(1, horasSesion) * 60L * 60L * 1000L;
     }
 
+    /**
+     * Valida correo y clave contra la base y devuelve un token nuevo.
+     * El mensaje de error es generico a proposito, para no decir si el correo
+     * existe o si la clave esta mala.
+     */
     public LoginRespuesta iniciarSesion(LoginSolicitud solicitud) {
         String correo = solicitud == null ? null : normalizarCorreo(solicitud.correo());
         String clave = solicitud == null ? null : solicitud.clave();
@@ -76,10 +81,24 @@ public class AutenticacionServicio {
         return new LoginRespuesta(token, cuenta.aUsuario());
     }
 
+    /**
+     * Borra el token del mapa. Si el token ya no existe no pasa nada.
+     */
     public void cerrarSesion(String token) {
         if (token != null) {
             sesiones.remove(token);
         }
+    }
+
+    /**
+     * Cierra todas las sesiones abiertas de un usuario. Se usa cuando cambia o
+     * se recupera la clave, para que un token viejo no siga sirviendo.
+     */
+    public void cerrarSesionesDe(String usuarioId) {
+        if (usuarioId == null || usuarioId.isBlank()) {
+            return;
+        }
+        sesiones.entrySet().removeIf(entrada -> usuarioId.equals(entrada.getValue().usuarioId()));
     }
 
     /**
@@ -115,10 +134,18 @@ public class AutenticacionServicio {
         return token.isEmpty() ? null : token;
     }
 
+    /**
+     * Deja el correo en minusculas y sin espacios para que el login no dependa
+     * de como lo escribio el usuario.
+     */
     public static String normalizarCorreo(String correo) {
         return correo == null ? null : correo.trim().toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Aprovecha cada login para sacar del mapa los tokens ya vencidos y que no
+     * se acumulen para siempre.
+     */
     private void limpiarSesionesExpiradas() {
         long ahora = System.currentTimeMillis();
         sesiones.entrySet().removeIf(entrada -> entrada.getValue().expiraMillis() < ahora);

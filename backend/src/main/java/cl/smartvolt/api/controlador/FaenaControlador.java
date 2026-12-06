@@ -24,11 +24,18 @@ public class FaenaControlador {
         this.servicio = servicio;
     }
 
+    /**
+     * GET /api/faenas/{siteId}: devuelve la faena o 404.
+     */
     @GetMapping("/{siteId}")
     public Faena obtener(@PathVariable String siteId) {
         return servicio.obtener(siteId);
     }
 
+    /**
+     * PUT /api/faenas/{siteId}: guarda la faena. Ya paso por el interceptor,
+     * asi que aca solo se llama al servicio.
+     */
     @PutMapping("/{siteId}")
     public Faena guardar(@PathVariable String siteId, @RequestBody FaenaSolicitud faena) {
         return servicio.guardar(siteId, faena);

@@ -36,6 +36,10 @@ public class AsistenciaRepositorio {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Lista asistencias con filtros opcionales de faena y trabajador. El WHERE
+     * se arma por partes para no mandar condiciones vacias.
+     */
     public List<Asistencia> listar(String siteId, String workerId) {
         StringBuilder sql = new StringBuilder("""
                 SELECT id, workerId, siteId, timestampMillis, type, latitude, longitude,
@@ -61,12 +65,18 @@ public class AsistenciaRepositorio {
         return jdbc.query(sql.toString(), MAPEADOR, parametros.toArray());
     }
 
+    /**
+     * Revisa si el id ya esta usado antes de insertar.
+     */
     public boolean existeId(String id) {
         Integer cantidad = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM asistencias WHERE id = ?", Integer.class, id);
         return cantidad != null && cantidad > 0;
     }
 
+    /**
+     * Guarda una marca nueva. El id lo genera la app Android.
+     */
     public void insertar(Asistencia asistencia) {
         jdbc.update("""
                 INSERT INTO asistencias
@@ -89,10 +99,16 @@ public class AsistenciaRepositorio {
         );
     }
 
+    /**
+     * Metodos de apoyo para las pruebas.
+     */
     public void borrarTodas() {
         jdbc.update("DELETE FROM asistencias");
     }
 
+    /**
+     * Cuenta las asistencias guardadas.
+     */
     public int contar() {
         Integer cantidad = jdbc.queryForObject("SELECT COUNT(*) FROM asistencias", Integer.class);
         return cantidad == null ? 0 : cantidad;

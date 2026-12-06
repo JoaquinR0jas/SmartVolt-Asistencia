@@ -304,7 +304,7 @@ fun AsistenciaView(
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = "El sistema informó una ubicación simulada. " +
-                                    "La marca quedará en revisión.",
+                                    "La marca se guardará como simulada.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
@@ -379,7 +379,7 @@ fun AsistenciaView(
                 // BOTON ENTRADA
                 Button(
                     onClick = viewModel::registrarEntrada,
-                    enabled = !estado.guardando,
+                    enabled = !estado.guardando && estado.puedeEntrar,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondary,
                         contentColor = MaterialTheme.colorScheme.onSecondary
@@ -393,7 +393,7 @@ fun AsistenciaView(
                     Text(
                         when {
                             estado.guardando -> "Guardando..."
-                            estado.jornada.tieneEntrada -> "Entrada ya registrada"
+                            estado.jornada.entradaAbierta -> "Ya hay entrada abierta"
                             else -> "Registrar entrada"
                         }
                     )
@@ -403,7 +403,7 @@ fun AsistenciaView(
                 // BOTON SALIDA
                 OutlinedButton(
                     onClick = viewModel::registrarSalida,
-                    enabled = !estado.guardando,
+                    enabled = !estado.guardando && estado.puedeSalir,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
@@ -413,7 +413,7 @@ fun AsistenciaView(
                     Text(
                         when {
                             estado.guardando -> "Guardando..."
-                            estado.jornada.tieneSalida -> "Salida ya registrada"
+                            !estado.jornada.entradaAbierta -> "Sin entrada abierta"
                             else -> "Registrar salida"
                         }
                     )
@@ -422,10 +422,8 @@ fun AsistenciaView(
                 val ayuda = when {
                     !estado.puedeRegistrar ->
                         "Para marcar necesitas ubicación lista, baliza detectada y estar dentro del radio."
-                    estado.jornada.completa ->
-                        "La jornada de hoy ya tiene entrada y salida registradas."
-                    estado.jornada.tieneEntrada ->
-                        "La entrada de hoy está registrada. Puedes registrar la salida."
+                    estado.jornada.entradaAbierta ->
+                        "La entrada de hoy está abierta. Puedes registrar la salida."
                     else -> null
                 }
                 if (ayuda != null) {

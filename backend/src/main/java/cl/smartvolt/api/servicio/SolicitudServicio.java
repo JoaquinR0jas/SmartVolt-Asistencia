@@ -147,8 +147,12 @@ public class SolicitudServicio {
             throw new Prohibido("No puede decidir su propia solicitud");
         }
 
-        repositorio.actualizarDecision(
+        int filas = repositorio.actualizarDecision(
                 approvalId, estado, actor.id(), decision.decisionNote(), "ADMIN");
+        if (filas == 0) {
+            // Otro ADMIN la decidio entre la lectura y el UPDATE.
+            throw new Conflicto("La solicitud ya fue decidida");
+        }
 
         return repositorio.buscar(approvalId)
                 .orElseThrow(() -> new RecursoNoEncontrado("La solicitud no existe"));

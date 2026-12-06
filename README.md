@@ -1,14 +1,14 @@
 # SmartVolt Asistencia
 
 Aplicación Android para registrar y consultar la asistencia del personal en faena. Es un MVP
-académico de DSY1105 (Evaluación Parcial 2) y usa GPS y Bluetooth Low Energy como apoyo para
+académico de DSY1105 (Examen de Final de Trayecto) y usa GPS y Bluetooth Low Energy como apoyo para
 comprobar la presencia física del trabajador. No es un sistema productivo y no contiene datos
 reales de trabajadores.
 
 | Dato | Valor |
 |---|---|
 | Asignatura | DSY1105 - Desarrollo de Aplicaciones Móviles |
-| Evaluación | Evaluación Parcial 2 (EP2) |
+| Evaluación | Examen Final Transversal (EFT) |
 | Organización de referencia | Servicio de Ingeniería Smart-Volt SpA |
 | Paquete | `cl.smartvolt.asistencia` |
 | Plataforma | Android, Kotlin |
@@ -79,8 +79,9 @@ actualiza `Sesion.usuario` para que el resto de la app use los datos nuevos.
 
 La pantalla de marcación pide ubicación y una baliza BLE cercana antes de habilitar el botón.
 Además compara la lectura del GPS con el centro de la faena y no registra si el trabajador
-está fuera del radio configurado. Si falta algo, explica qué pasa y no guarda nada. Cada marca
-se envía al microservicio con estado pendiente de sincronización y la interfaz lo indica.
+está fuera del radio configurado. Si falta algo, explica qué pasa y no guarda nada. La marca se
+envía al microservicio y, cuando queda guardada, la app la muestra como sincronizada. Si falla la
+red, la pantalla muestra el error; no hay una cola offline.
 
 ## Cuentas y roles
 
@@ -96,6 +97,10 @@ iniciada. La recuperación (`POST /api/auth/recuperar`) genera una clave tempora
 correo no existe, responde un mensaje genérico sin revelar la cuenta. El perfil
 (`PUT /api/auth/perfil`) permite cambiar nombre, correo y, opcionalmente, la clave.
 
+> **Aviso de demo:** las credenciales del administrador (`joaq.rojasl@duocuc.cl` / `admin1234`)
+> son solo para presentar el proyecto. En produccion deben cambiarse con `ADMIN_CORREO` y
+> `ADMIN_CLAVE`, y la clave debe rotarse antes de exponer el backend.
+
 ## Datos y API
 
 La app usa el microservicio de `backend/`: la faena, las asistencias, las solicitudes de horas
@@ -104,7 +109,7 @@ puntual, muestra un indicador de carga y un mensaje de error con botón de reint
 actualización. El login, el registro, la recuperación y el perfil pasan por `AuthRepository`.
 
 El rol `SUPERVISOR` puede leer usuarios y cuadrillas, pero no crear, editar ni dar de baja
-usuarios. `GET /api/health/db` permite diagnosticar en Render la ruta de SQLite, si existe la
+usuarios. `GET /api/health/db` (con token de ADMIN) permite diagnosticar en Render la ruta de SQLite, si existe la
 tabla `usuarios` y cuántas filas tiene, sin exponer claves.
 
 Además, la app mantiene una **caché local con Room** (`smartvolt_cache.db`) de faena,
@@ -181,7 +186,7 @@ Android y sin permisos de almacenamiento:
 Desde PowerShell:
 
 ```powershell
-.\gradlew.bat testDebugUnitTest                                  # 292 pruebas unitarias
+.\gradlew.bat testDebugUnitTest                                  # 12 pruebas de app
 .\gradlew.bat assembleDebug                                      # APK debug
 .\gradlew.bat assembleRelease                                    # APK release firmado
 .\gradlew.bat jacocoTestReport                                   # cobertura HTML/XML
@@ -191,8 +196,9 @@ Desde PowerShell:
 La cobertura queda en `app/build/reports/jacoco/jacocoTestReport/html/index.html`. Se mide solo
 la lógica (`viewmodel/`, `datos/`, `modelo/`, `util/`); se excluyen `ui/`, `MainActivity`,
 `AppNavHost`, `BuildConfig`, `R`, clases generadas por Room/KSP y `ReportePdf`, que depende de
-`PdfDocument` nativo y no corre en JVM. Resultado de la última corrida: **95,35 % de líneas** y
-**80,0 % de ramas**.
+`PdfDocument` nativo y no corre en JVM. Resultado de la última corrida: 7,01 % de líneas y 4,49 %
+de ramas. El conjunto se redujo a 20 pruebas (12 de app y 8 de backend) por decisión de alcance,
+así que la cobertura ya no alcanza el 80 % que pide el EFT.
 
 Para apuntar a un teléfono físico o a producción:
 
@@ -243,14 +249,27 @@ El microservicio está en `backend/`: Spring Boot 3.5.7, Java 17, JdbcTemplate y
 dockerizado con un volumen persistente en `/data`. Expone la API descrita en
 [docs/api-rest.md](docs/api-rest.md) y se levanta con `docker compose up --build`.
 
+### Swagger UI
+
+Con el backend levantado, la documentacion interactiva queda disponible sin token en:
+
+| Recurso | URL |
+|---|---|
+| Swagger UI | `http://localhost:8080/swagger-ui.html` |
+| Swagger UI alternativo | `http://localhost:8080/swagger-ui/index.html` |
+| OpenAPI JSON | `http://localhost:8080/v3/api-docs` |
+| OpenAPI YAML | `http://localhost:8080/v3/api-docs.yaml` |
+
+Para probar rutas protegidas, haga `POST /api/auth/login`, copie el token y use el boton
+**Authorize** de Swagger. Ver la documentacion no exige token; las operaciones protegidas
+responden 401 si se ejecutan sin el.
+
 ```powershell
 cd backend
 $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 .\gradlew.bat test
 .\gradlew.bat bootRun       # http://localhost:8080
-
-# Sembrar datos de demostración de noviembre de 2026
-Invoke-RestMethod -Method Post http://localhost:8080/api/demo/seed
+# Al arrancar se crean la faena y el administrador. No hay endpoint de datos de demostración.
 ```
 
 Para el emulador se usa `http://10.0.2.2:8080/`; para un teléfono, la IP del PC en la misma
@@ -271,3 +290,4 @@ curl están en [backend/README.md](backend/README.md).
 - [docs/api-rest.md](docs/api-rest.md): contrato de endpoints, roles, API externa, caché Room,
   URL configurable y comandos de compilación.
 - [backend/README.md](backend/README.md): comandos, Docker y despliegue del microservicio.
+

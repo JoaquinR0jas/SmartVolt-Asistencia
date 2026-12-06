@@ -43,6 +43,7 @@ class PerfilViewModel(
     )
     val uiState: StateFlow<PerfilUiState> = _uiState.asStateFlow()
 
+    // Cada cambio borra su error y el mensaje anterior para no confundir.
     fun actualizarNombre(valor: String) {
         _uiState.update { it.copy(nombre = valor, errorNombre = "", mensaje = "") }
     }
@@ -51,6 +52,7 @@ class PerfilViewModel(
         _uiState.update { it.copy(correo = valor, errorCorreo = "", mensaje = "") }
     }
 
+    // La clave es opcional: si queda vacía el backend mantiene la actual.
     fun actualizarClave(valor: String) {
         _uiState.update { it.copy(clave = valor, errorClave = "", mensaje = "") }
     }
@@ -87,7 +89,9 @@ class PerfilViewModel(
                     correo = estado.correo.trim(),
                     clave = estado.clave
                 )
-                Sesion.usuario = actualizado
+                // Avisa al flujo de Sesion para que el encabezado y Gestión
+                // muestren el nombre nuevo sin reiniciar la app.
+                Sesion.actualizarUsuario(actualizado)
                 _uiState.update {
                     it.copy(
                         cargando = false,

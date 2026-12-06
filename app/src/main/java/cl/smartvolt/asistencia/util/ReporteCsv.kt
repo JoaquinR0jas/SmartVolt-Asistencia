@@ -54,7 +54,11 @@ object ReporteCsv {
     private fun hora(millis: Long, zone: ZoneId, formato: DateTimeFormatter): String =
         Instant.ofEpochMilli(millis).atZone(zone).toLocalTime().format(formato)
 
-    // Quita puntos y comas que rompen el CSV
-    private fun limpiar(valor: String): String =
-        valor.replace(';', ',').replace('\n', ' ').replace('\r', ' ')
+    // Quita los punto y coma y saltos de línea que rompen el CSV y evita que
+    // Excel interprete el nombre como fórmula (empieza con = + - @). En ese
+    // caso se antepone un apóstrofo para que quede como texto.
+    private fun limpiar(valor: String): String {
+        val base = valor.replace(';', ',').replace('\n', ' ').replace('\r', ' ')
+        return if (base.isNotEmpty() && base.first() in "=+-@") "'$base" else base
+    }
 }

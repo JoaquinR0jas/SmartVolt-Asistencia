@@ -25,64 +25,100 @@ public class ManejadorErrores {
 
     private static final Logger log = LoggerFactory.getLogger(ManejadorErrores.class);
 
+    /**
+     * Falta el token o no sirve: 401 con un mensaje simple.
+     */
     @ExceptionHandler(NoAutorizado.class)
     public ResponseEntity<Map<String, String>> noAutorizado(NoAutorizado ex) {
         return respuesta(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
+    /**
+     * El usuario existe pero su rol no alcanza: 403.
+     */
     @ExceptionHandler(Prohibido.class)
     public ResponseEntity<Map<String, String>> prohibido(Prohibido ex) {
         return respuesta(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    /**
+     * Datos invalidos del cuerpo o de los parametros: 400.
+     */
     @ExceptionHandler(DatosInvalidos.class)
     public ResponseEntity<Map<String, String>> datosInvalidos(DatosInvalidos ex) {
         return respuesta(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    /**
+     * El recurso pedido no existe: 404.
+     */
     @ExceptionHandler(RecursoNoEncontrado.class)
     public ResponseEntity<Map<String, String>> noEncontrado(RecursoNoEncontrado ex) {
         return respuesta(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    /**
+     * Choque de reglas de negocio, por ejemplo un duplicado: 409.
+     */
     @ExceptionHandler(Conflicto.class)
     public ResponseEntity<Map<String, String>> conflicto(Conflicto ex) {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    /**
+     * El JSON no se pudo leer o no cumple el formato esperado: 400.
+     */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentNotValidException.class})
     public ResponseEntity<Map<String, String>> cuerpoInvalido(Exception ex) {
         return respuesta(HttpStatus.BAD_REQUEST, "El cuerpo de la peticion no es valido");
     }
 
+    /**
+     * La URL no corresponde a ninguna ruta de la API: 404.
+     */
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<Map<String, String>> rutaNoEncontrada(Exception ex) {
         return respuesta(HttpStatus.NOT_FOUND, "La ruta no existe");
     }
 
+    /**
+     * La ruta existe pero ese metodo HTTP no: 405.
+     */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<Map<String, String>> metodoNoPermitido(
             HttpRequestMethodNotSupportedException ex) {
         return respuesta(HttpStatus.METHOD_NOT_ALLOWED, "Metodo no permitido");
     }
 
+    /**
+     * Se mando un Content-Type que la API no acepta: 415.
+     */
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<Map<String, String>> contenidoNoSoportado(
             HttpMediaTypeNotSupportedException ex) {
         return respuesta(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de contenido no soportado");
     }
 
+    /**
+     * Choque de UNIQUE o clave primaria en SQLite: 409.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> datoRepetido(DataIntegrityViolationException ex) {
         return respuesta(HttpStatus.CONFLICT, "El correo o el id ya esta registrado");
     }
 
+    /**
+     * Cualquier error no previsto: se registra y se responde 500 sin detalles.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> errorInterno(Exception ex) {
         log.error("Error interno no controlado", ex);
         return respuesta(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor");
     }
 
+    /**
+     * Todos los errores salen con la misma forma: {"error": "..."}.
+     */
     private ResponseEntity<Map<String, String>> respuesta(HttpStatus estado, String mensaje) {
         return ResponseEntity.status(estado).body(Map.of("error", mensaje));
     }

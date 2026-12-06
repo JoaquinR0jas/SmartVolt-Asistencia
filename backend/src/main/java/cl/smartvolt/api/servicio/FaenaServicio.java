@@ -3,6 +3,7 @@ package cl.smartvolt.api.servicio;
 import org.springframework.stereotype.Service;
 
 import cl.smartvolt.api.dto.FaenaSolicitud;
+import cl.smartvolt.api.error.Conflicto;
 import cl.smartvolt.api.error.DatosInvalidos;
 import cl.smartvolt.api.error.RecursoNoEncontrado;
 import cl.smartvolt.api.modelo.Faena;
@@ -20,14 +21,18 @@ public class FaenaServicio {
         this.repositorio = repositorio;
     }
 
+    /**
+     * Busca la faena o lanza 404 si el siteId no existe.
+     */
     public Faena obtener(String siteId) {
         return repositorio.buscar(siteId)
                 .orElseThrow(() -> new RecursoNoEncontrado("La faena no existe"));
     }
 
     /**
-     * Guarda o reemplaza la faena. La version del perimetro nunca baja: si el cuerpo
-     * trae una version mayor se usa esa, y si trae una menor se conserva la anterior.
+     * Guarda o reemplaza la faena. La version del perimetro nunca baja: si el
+     * cuerpo trae una version menor se responde 409 y no se toca nada. Si trae
+     * la misma o una mayor, se guardan los datos nuevos.
      */
     public Faena guardar(String siteId, FaenaSolicitud datos) {
         if (siteId == null || siteId.isBlank()) {
@@ -45,9 +50,6 @@ public class FaenaServicio {
         if (datos.latitude() == null || datos.longitude() == null) {
             throw new DatosInvalidos("La latitud y la longitud son obligatorias");
         }
-        if (datos.latitude() == 0 || datos.longitude() == 0) {
-            throw new DatosInvalidos("La latitud y la longitud no pueden ser 0");
-        }
         if (datos.latitude() < -90 || datos.latitude() > 90) {
             throw new DatosInvalidos("La latitud debe estar entre -90 y 90");
         }
@@ -64,6 +66,10 @@ public class FaenaServicio {
         int versionAnterior = repositorio.buscar(siteId)
                 .map(Faena::perimeterVersion)
                 .orElse(0);
+        // Un PUT viejo no puede sobrescribir coordenadas ni radio.
+        if (datos.perimeterVersion() != null && datos.perimeterVersion() < versionAnterior) {
+            throw new Conflicto("La version del perimetro no puede ser menor a la actual");
+        }
         int versionEntrante = datos.perimeterVersion() == null
                 ? 1
                 : Math.max(1, datos.perimeterVersion());

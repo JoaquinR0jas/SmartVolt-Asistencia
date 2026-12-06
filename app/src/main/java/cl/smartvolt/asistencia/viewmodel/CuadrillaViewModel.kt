@@ -41,6 +41,9 @@ class CuadrillaViewModel(
         cargar()
     }
 
+    // Carga la cuadrilla por id de capataz y las marcas de la faena para poder
+    // mostrar la última marca de cada obrero. Si las marcas fallan, igual
+    // mostramos la lista de obreros.
     fun cargar() {
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }

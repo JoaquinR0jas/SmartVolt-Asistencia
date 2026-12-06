@@ -60,7 +60,9 @@ data class AsistenciaUiState(
             baliza?.estado == EstadoBaliza.ENCONTRADA &&
             dentroDeFaena
 
-    val puedeEntrar: Boolean get() = puedeRegistrar && !jornada.tieneEntrada
+    // Se puede entrar mientras no haya una entrada abierta. Después de una
+    // salida se permite un segundo par entrada/salida el mismo día.
+    val puedeEntrar: Boolean get() = puedeRegistrar && !jornada.entradaAbierta
     val puedeSalir: Boolean get() = puedeRegistrar && jornada.entradaAbierta
 
     val mensajeUbicacion: String
@@ -161,7 +163,8 @@ class AsistenciaViewModel(
         }
     }
 
-    // Guarda el estado del permiso de ubicacion
+    // Guarda si el usuario concedió, negó o bloqueó el permiso de ubicación.
+    // Bloqueado es distinto de negado: solo en ese caso abrimos los ajustes.
     fun actualizarPermiso(concedido: Boolean, bloqueado: Boolean) {
         _uiState.update {
             it.copy(
@@ -238,10 +241,11 @@ class AsistenciaViewModel(
         }
     }
 
-    // Registra la entrada del dia
+    // Registra una entrada nueva. Solo se bloquea si la entrada anterior sigue
+    // abierta (sin salida); si ya hubo un par completo, se permite otro.
     fun registrarEntrada() = registrar(Asistencia.TYPE_CHECK_IN)
 
-    // Registra la salida del dia
+    // Registra la salida de la entrada que está abierta.
     fun registrarSalida() = registrar(Asistencia.TYPE_CHECK_OUT)
 
     // Revisa la jornada y guarda la marca en el servidor
@@ -249,9 +253,12 @@ class AsistenciaViewModel(
         val estado = _uiState.value
         if (estado.guardando) return
 
-        // ojo, la entrada y la salida se guardan como marcas separadas
-        if (tipo == Asistencia.TYPE_CHECK_IN && estado.jornada.tieneEntrada) {
-            _uiState.update { it.copy(mensaje = "Ya registraste tu entrada hoy.") }
+        // ojo, la entrada y la salida se guardan como marcas separadas.
+        // Con dos pares, entradaAbierta es la que manda y no "tieneEntrada".
+        if (tipo == Asistencia.TYPE_CHECK_IN && estado.jornada.entradaAbierta) {
+            _uiState.update {
+                it.copy(mensaje = "Ya tienes una entrada abierta. Registra la salida primero.")
+            }
             return
         }
         if (tipo == Asistencia.TYPE_CHECK_OUT && !estado.jornada.entradaAbierta) {

@@ -36,6 +36,9 @@ public class UsuarioControlador {
         this.servicio = servicio;
     }
 
+    /**
+     * GET /api/usuarios: lista con filtros. ADMIN y SUPERVISOR pueden leer.
+     */
     @GetMapping
     public List<Usuario> listar(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -45,6 +48,9 @@ public class UsuarioControlador {
         return servicio.listar(rol, capatazId);
     }
 
+    /**
+     * GET /api/usuarios/cuadrilla/{capatazId}: obreros de un capataz.
+     */
     @GetMapping("/cuadrilla/{capatazId}")
     public List<Usuario> cuadrilla(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -52,6 +58,9 @@ public class UsuarioControlador {
         return servicio.cuadrilla(actor, capatazId);
     }
 
+    /**
+     * POST /api/usuarios: alta de usuario, solo ADMIN.
+     */
     @PostMapping
     public ResponseEntity<Usuario> crear(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -60,6 +69,9 @@ public class UsuarioControlador {
         return ResponseEntity.status(HttpStatus.CREATED).body(servicio.crear(actor, solicitud));
     }
 
+    /**
+     * PUT /api/usuarios/{id}: edicion, solo ADMIN.
+     */
     @PutMapping("/{id}")
     public Usuario actualizar(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,
@@ -69,6 +81,9 @@ public class UsuarioControlador {
         return servicio.actualizar(id, solicitud);
     }
 
+    /**
+     * DELETE /api/usuarios/{id}: baja logica, solo ADMIN.
+     */
     @DeleteMapping("/{id}")
     public Usuario darDeBaja(
             @RequestAttribute(AutenticacionInterceptor.ATRIBUTO_USUARIO) Usuario actor,

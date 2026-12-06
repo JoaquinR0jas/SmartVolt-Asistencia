@@ -33,11 +33,21 @@ class RecuperarViewModel(
     private val _uiState = MutableStateFlow(RecuperarUiState())
     val uiState: StateFlow<RecuperarUiState> = _uiState.asStateFlow()
 
+    // Al cambiar el correo se borra la clave temporal y el mensaje anterior para
+    // no dejar visible la clave que se pidió para otra cuenta.
     fun actualizarCorreo(valor: String) {
-        _uiState.update { it.copy(correo = valor, errorCorreo = "", mensaje = "") }
+        _uiState.update {
+            it.copy(
+                correo = valor,
+                errorCorreo = "",
+                claveTemporal = null,
+                mensaje = "",
+                mensajeEsError = false
+            )
+        }
     }
 
-    // Valida el correo y consulta el backend.
+    // Valida el correo y consulta el backend para pedir la clave temporal.
     fun enviar() {
         val estado = _uiState.value
         if (estado.cargando) return

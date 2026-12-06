@@ -52,6 +52,7 @@ import cl.smartvolt.asistencia.ui.components.SectionLabel
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.ui.components.StatusPill
 import cl.smartvolt.asistencia.ui.components.StatusTone
+import cl.smartvolt.asistencia.util.Sesion
 import cl.smartvolt.asistencia.viewmodel.UsuariosViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,6 +66,8 @@ fun UsuariosView(
     val estado by viewModel.uiState.collectAsState()
 
     // Nombre del capataz a partir de su id, para mostrarlo en la lista.
+    // Si el id no está en la lista (por ejemplo, un capataz desactivado), se
+    // muestra el id para no dejar el campo vacío.
     fun nombreCapataz(id: String?): String {
         if (id.isNullOrBlank()) return "Sin capataz"
         return estado.usuarios.firstOrNull { it.id == id }?.nombre ?: id
@@ -182,10 +185,13 @@ fun UsuariosView(
                     )
                 } else {
                     estado.visibles.forEach { usuario ->
+                        // El botón de baja no aparece para la propia cuenta del
+                        // administrador; el ViewModel igual bloquea la acción.
+                        val esPropia = usuario.id == Sesion.usuario?.id
                         TarjetaUsuario(
                             usuario = usuario,
                             capataz = nombreCapataz(usuario.capatazId),
-                            puedeDesactivar = !soloLectura,
+                            puedeDesactivar = !soloLectura && !esPropia,
                             onDesactivar = { viewModel.desactivar(usuario.id) }
                         )
                     }
@@ -393,6 +399,7 @@ private fun TarjetaUsuario(
 }
 
 @Composable
+// Chip reutilizable para filtrar la lista por rol; se marca el elegido.
 private fun FiltroRol(
     etiqueta: String,
     seleccionado: Boolean,

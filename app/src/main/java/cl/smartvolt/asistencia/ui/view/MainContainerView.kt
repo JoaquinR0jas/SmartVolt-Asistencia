@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.Usuario
 import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
+import cl.smartvolt.asistencia.util.Sesion
 
 // Rutas internas de las pestañas y pantallas
 private const val RUTA_INICIO = "inicio"
@@ -105,8 +107,11 @@ fun MainContainerView(
             modifier = Modifier.padding(padding)
         ) {
             composable(RUTA_INICIO) {
+                // Leemos la sesión otra vez para que el saludo cambie si se edita
+                // el perfil, sin depender de que el contenedor se vuelva a crear.
+                val usuarioActual = usuarioVigente(usuario)
                 InicioView(
-                    usuario = usuario,
+                    usuario = usuarioActual,
                     onIrAsistencia = { nav.irAPestana(RUTA_ASISTENCIA) },
                     onIrHistorial = { nav.irAPestana(RUTA_HISTORIAL) },
                     onAbrirPanel = { nav.navigate(RUTA_PANEL) { launchSingleTop = true } },
@@ -127,8 +132,11 @@ fun MainContainerView(
             }
 
             composable(RUTA_GESTION) {
+                // El nombre y el correo salen de la sesión viva, no del valor
+                // que se pasó al abrir el contenedor.
+                val usuarioActual = usuarioVigente(usuario)
                 GestionView(
-                    usuario = usuario,
+                    usuario = usuarioActual,
                     onAbrirPanel = { nav.navigate(RUTA_PANEL) { launchSingleTop = true } },
                     onAbrirFaena = { nav.navigate(RUTA_FAENA) { launchSingleTop = true } },
                     onAbrirReporte = { nav.navigate(RUTA_REPORTE) { launchSingleTop = true } },
@@ -176,8 +184,9 @@ fun MainContainerView(
 
             // perfil propio para todos los roles
             composable(RUTA_PERFIL) {
+                val usuarioActual = usuarioVigente(usuario)
                 PerfilView(
-                    usuario = usuario,
+                    usuario = usuarioActual,
                     onVolver = { nav.popBackStack() }
                 )
             }
@@ -255,6 +264,14 @@ private fun NavHostController.irAPestana(ruta: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+// Devuelve el usuario actual de la sesión. Si el flujo todavía no tiene valor,
+// usa el usuario con el que se abrió el contenedor.
+@Composable
+private fun usuarioVigente(inicial: Usuario): Usuario {
+    val actual by Sesion.usuarioActual.collectAsState()
+    return actual ?: inicial
 }
 
 @Composable

@@ -20,9 +20,13 @@ data class SolicitudHoraExtra(
     val decisionNote: String? = null,
     val createdAtMillis: Long = System.currentTimeMillis()
 ) {
+    // La fecha se calcula en UTC porque el backend guarda el día como instante;
+    // así no cambia según la zona horaria del teléfono.
     val fecha: LocalDate
         get() = Instant.ofEpochMilli(dateMillis).atZone(ZoneOffset.UTC).toLocalDate()
 
+    // Si el backend manda un estado desconocido, lo tratamos como PENDIENTE
+    // para no romper la pantalla ni esconder la solicitud.
     val estado: EstadoSolicitud
         get() = EstadoSolicitud.entries.firstOrNull { it.name == status }
             ?: EstadoSolicitud.PENDIENTE

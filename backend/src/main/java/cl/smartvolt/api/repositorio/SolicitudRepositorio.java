@@ -37,6 +37,10 @@ public class SolicitudRepositorio {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Lista solicitudes y arma el WHERE solo con los filtros que vienen.
+     * El orden es del mas nuevo al mas antiguo, como lo muestra la app.
+     */
     public List<SolicitudHoraExtra> listar(String siteId, String workerId) {
         StringBuilder sql = new StringBuilder("""
                 SELECT approvalId, workerId, siteId, dateMillis, authorizedStartMillis,
@@ -63,6 +67,9 @@ public class SolicitudRepositorio {
         return jdbc.query(sql.toString(), MAPEADOR, parametros.toArray());
     }
 
+    /**
+     * Busca una solicitud por su approvalId. Vacio significa que no existe.
+     */
     public Optional<SolicitudHoraExtra> buscar(String approvalId) {
         return jdbc.query("""
                         SELECT approvalId, workerId, siteId, dateMillis, authorizedStartMillis,
@@ -76,6 +83,9 @@ public class SolicitudRepositorio {
         ).stream().findFirst();
     }
 
+    /**
+     * Sirve para responder 409 antes de intentar el INSERT.
+     */
     public boolean existeId(String approvalId) {
         Integer cantidad = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM solicitudes_horas_extra WHERE approvalId = ?",
@@ -85,6 +95,9 @@ public class SolicitudRepositorio {
         return cantidad != null && cantidad > 0;
     }
 
+    /**
+     * Inserta una solicitud nueva. El approvalId es la clave primaria.
+     */
     public void insertar(SolicitudHoraExtra solicitud) {
         jdbc.update("""
                 INSERT INTO solicitudes_horas_extra
@@ -108,12 +121,16 @@ public class SolicitudRepositorio {
         );
     }
 
-    public void actualizarDecision(String approvalId, String status, String approverId,
-                                   String decisionNote, String approverRole) {
-        jdbc.update("""
+    /**
+     * Cambia el estado solo si la solicitud sigue PENDIENTE. Devuelve cuantas
+     * filas se actualizaron: 0 significa que otro usuario la decidio primero.
+     */
+    public int actualizarDecision(String approvalId, String status, String approverId,
+                                  String decisionNote, String approverRole) {
+        return jdbc.update("""
                 UPDATE solicitudes_horas_extra
                 SET status = ?, approverId = ?, decisionNote = ?, approverRole = ?
-                WHERE approvalId = ?
+                WHERE approvalId = ? AND status = 'PENDIENTE'
                 """,
                 status,
                 approverId,
@@ -123,10 +140,16 @@ public class SolicitudRepositorio {
         );
     }
 
+    /**
+     * Metodos usados por las pruebas para dejar la tabla limpia.
+     */
     public void borrarTodas() {
         jdbc.update("DELETE FROM solicitudes_horas_extra");
     }
 
+    /**
+     * Cuenta las solicitudes guardadas, util para pruebas.
+     */
     public int contar() {
         Integer cantidad = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM solicitudes_horas_extra", Integer.class);

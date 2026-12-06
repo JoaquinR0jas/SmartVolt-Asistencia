@@ -8,6 +8,7 @@ import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.util.Sesion
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,13 @@ class RepositorioConCache(
         _usandoCache.value = desdeCache
     }
 
+    // Un 401 significa que el token ya no sirve. Borramos primero la copia
+    // local (así no se pierde si la pantalla se cierra) y después cerramos Sesion.
+    private suspend fun cerrarPorSesionExpirada() {
+        runCatching { limpiarCache() }
+        Sesion.expirar()
+    }
+
     // Ejecuta la lectura remota y actualiza la caché; ante un error lee Room.
     private suspend fun <T> leer(
         remotoFn: suspend () -> T,
@@ -48,6 +56,12 @@ class RepositorioConCache(
     } catch (cancelado: CancellationException) {
         throw cancelado
     } catch (error: Exception) {
+        // El 401 no se guarda como caché: la sesión debe cerrarse sí o sí.
+        if (error is HttpException && error.code() == 401) {
+            cerrarPorSesionExpirada()
+            marcar(false)
+            throw error
+        }
         // Solo la falta de red o un 5xx justifican mostrar la copia local.
         // Un 401/403 es un problema de sesión y debe llegar a la pantalla.
         val sinConexion = error is IOException ||
@@ -65,7 +79,13 @@ class RepositorioConCache(
         remotoFn: suspend () -> T,
         cacheFn: suspend (T) -> Unit
     ): T {
-        val dato = remotoFn()
+        val dato = try {
+            remotoFn()
+        } catch (error: HttpException) {
+            // Si venció el token durante un guardado, también cerramos sesión.
+            if (error.code() == 401) cerrarPorSesionExpirada()
+            throw error
+        }
         runCatching { cacheFn(dato) }
         marcar(false)
         return dato
@@ -102,6 +122,8 @@ class RepositorioConCache(
         cacheFn = { guardada -> db.asistenciaDao().guardar(guardada.aLocal()) }
     )
 
+    // Igual que las asistencias, la lista de solicitudes se reemplaza completa
+    // para no quedarse con solicitudes que el servidor ya borró.
     override suspend fun listarSolicitudes(
         siteId: String?,
         workerId: String?
@@ -131,6 +153,8 @@ class RepositorioConCache(
         cacheFn = { actualizada -> db.solicitudDao().guardar(actualizada.aLocal()) }
     )
 
+    // La tabla de usuarios también se reemplaza entera. Los filtros de rol y de
+    // capataz se aplican al leer la caché porque Room guarda todos los usuarios.
     override suspend fun listarUsuarios(rol: Rol?, capatazId: String?): List<Usuario> = leer(
         remotoFn = { remoto.listarUsuarios(rol, capatazId) },
         guardar = { usuarios ->
@@ -147,6 +171,8 @@ class RepositorioConCache(
         }
     )
 
+    // La cuadrilla se guarda junto con el resto de usuarios; al leer sin red se
+    // filtra por capataz y por rol OBRERO para no mezclar supervisores.
     override suspend fun listarCuadrilla(capatazId: String): List<Usuario> = leer(
         remotoFn = { remoto.listarCuadrilla(capatazId) },
         guardar = { usuarios -> usuarios.forEach { db.usuarioDao().guardar(it.aLocal()) } },

@@ -56,6 +56,10 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         this.adminClave = adminClave;
     }
 
+    /**
+     * Punto de entrada al arrancar Spring: primero crea las tablas, despues la
+     * faena por defecto y al final el administrador inicial.
+     */
     @Override
     public void run(ApplicationArguments args) {
         crearTablas();
@@ -63,6 +67,10 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         sembrarAdmin();
     }
 
+    /**
+     * Crea las tablas si no existen y agrega los indices de los filtros que usa
+     * la app. Todo con IF NOT EXISTS para poder arrancar varias veces.
+     */
     private void crearTablas() {
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS faenas (
@@ -124,8 +132,19 @@ public class InicializadorBaseDatos implements ApplicationRunner {
                   creadoMillis INTEGER NOT NULL
                 )
                 """);
+
+        // Indices para los filtros y el orden que usan asistencias y solicitudes.
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_workerId ON asistencias(workerId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_siteId ON asistencias(siteId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_timestampMillis ON asistencias(timestampMillis)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_workerId ON solicitudes_horas_extra(workerId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_siteId ON solicitudes_horas_extra(siteId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_createdAtMillis ON solicitudes_horas_extra(createdAtMillis)");
     }
 
+    /**
+     * Si no existe la faena configurada, la crea con datos de ejemplo.
+     */
     private void sembrarFaenaPorDefecto() {
         if (faenas.buscar(faenaPorDefecto).isPresent()) {
             return;
@@ -143,7 +162,17 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         log.info("Faena por defecto {} creada", faenaPorDefecto);
     }
 
+    /**
+     * Crea el administrador inicial solo si su correo no existe. Antes de
+     * guardar revisa ADMIN_CLAVE: una clave vacia o de menos de 6 caracteres
+     * dejaria la API sin un admin usable, asi que se corta el arranque.
+     */
     private void sembrarAdmin() {
+        if (adminClave == null || adminClave.isBlank() || adminClave.length() < 6) {
+            throw new IllegalStateException(
+                    "ADMIN_CLAVE debe tener al menos 6 caracteres y no puede estar vacia. "
+                            + "Defina una clave valida antes de arrancar el backend.");
+        }
         String correo = AutenticacionServicio.normalizarCorreo(adminCorreo);
         if (correo == null || correo.isBlank()) {
             log.warn("ADMIN_CORREO esta vacio; no se siembra el administrador");
@@ -156,9 +185,6 @@ public class InicializadorBaseDatos implements ApplicationRunner {
             log.warn("El id {} ya esta ocupado por otro correo; revisar usuarios", ADMIN_ID);
             return;
         }
-        if (adminClave == null || adminClave.length() < 6) {
-            log.warn("ADMIN_CLAVE tiene menos de 6 caracteres; se siembra igual para no dejar la API sin admin");
-        }
 
         String nombre = adminNombre == null || adminNombre.isBlank()
                 ? "Joaquin Rojas"
@@ -168,7 +194,7 @@ public class InicializadorBaseDatos implements ApplicationRunner {
                 ADMIN_ID,
                 nombre,
                 correo,
-                encoder.encode(adminClave == null ? "" : adminClave),
+                encoder.encode(adminClave),
                 Rol.ADMIN,
                 faenaPorDefecto,
                 null,

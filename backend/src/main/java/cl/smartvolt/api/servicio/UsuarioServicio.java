@@ -127,6 +127,8 @@ public class UsuarioServicio {
                 actual.creadoMillis()
         );
         repositorio.actualizar(actualizada);
+        // La clave cambio, asi que los tokens viejos ya no deben servir.
+        autenticacion.cerrarSesionesDe(actual.id());
         return new RecuperacionRespuesta(MENSAJE_RECUPERACION, claveTemporal);
     }
 
@@ -148,8 +150,10 @@ public class UsuarioServicio {
         String nombre = validarNombre(solicitud.nombre());
         String correo = validarCorreo(solicitud.correo(), actual.id());
         String claveHash = actual.claveHash();
+        boolean cambioClave = false;
         if (limpiar(solicitud.clave()) != null) {
             claveHash = encoder.encode(validarClaveObligatoria(solicitud.clave()));
+            cambioClave = true;
         }
 
         UsuarioCuenta actualizada = new UsuarioCuenta(
@@ -164,13 +168,24 @@ public class UsuarioServicio {
                 actual.creadoMillis()
         );
         repositorio.actualizar(actualizada);
+        // Solo se cierran las sesiones si de verdad se cambio la clave.
+        if (cambioClave) {
+            autenticacion.cerrarSesionesDe(actual.id());
+        }
         return actualizada.aUsuario();
     }
 
+    /**
+     * Lista usuarios aplicando los filtros opcionales de rol y capataz.
+     */
     public List<Usuario> listar(String rol, String capatazId) {
         return repositorio.listar(normalizarFiltroRol(rol), limpiar(capatazId));
     }
 
+    /**
+     * Devuelve la cuadrilla de un capataz. ADMIN y SUPERVISOR pueden ver
+     * cualquiera; un CAPATAZ solo la suya.
+     */
     public List<Usuario> cuadrilla(Usuario actor, String capatazId) {
         boolean esAdmin = actor.rol() == Rol.ADMIN;
         boolean esSupervisor = actor.rol() == Rol.SUPERVISOR;
@@ -185,6 +200,10 @@ public class UsuarioServicio {
         return repositorio.listarCuadrilla(id);
     }
 
+    /**
+     * Crea un usuario desde el panel de administracion. No permite crear otro
+     * ADMIN y valida el capataz cuando el rol es OBRERO.
+     */
     public Usuario crear(Usuario actor, CrearUsuarioSolicitud solicitud) {
         if (solicitud == null) {
             throw new DatosInvalidos("El cuerpo del usuario es obligatorio");
@@ -215,6 +234,10 @@ public class UsuarioServicio {
         return cuenta.aUsuario();
     }
 
+    /**
+     * Edicion completa desde el panel. Los campos null conservan lo actual y
+     * se protege que no quede la API sin ningun administrador activo.
+     */
     public Usuario actualizar(String id, ActualizarUsuarioSolicitud solicitud) {
         if (solicitud == null) {
             throw new DatosInvalidos("El cuerpo del usuario es obligatorio");
@@ -288,6 +311,10 @@ public class UsuarioServicio {
         return actualizado.aUsuario();
     }
 
+    /**
+     * Baja logica: no borra la fila, solo deja activo = false. Si el usuario ya
+     * estaba inactivo devuelve lo mismo sin tocar la base.
+     */
     public Usuario darDeBaja(String id) {
         UsuarioCuenta actual = repositorio.buscarPorId(id)
                 .orElseThrow(() -> new RecursoNoEncontrado("El usuario no existe"));
@@ -313,6 +340,9 @@ public class UsuarioServicio {
         return desactivado.aUsuario();
     }
 
+    /**
+     * Atajo para las operaciones que solo puede hacer el ADMIN.
+     */
     public void exigirAdmin(Usuario actor) {
         if (actor == null || actor.rol() != Rol.ADMIN) {
             throw new Prohibido("Solo un administrador puede realizar esta accion");
@@ -329,6 +359,9 @@ public class UsuarioServicio {
         }
     }
 
+    /**
+     * Revisa que el nombre no venga vacio y que tenga un largo razonable.
+     */
     private String validarNombre(String nombre) {
         if (nombre == null || nombre.isBlank()) {
             throw new DatosInvalidos("El nombre es obligatorio");
@@ -340,6 +373,10 @@ public class UsuarioServicio {
         return limpio;
     }
 
+    /**
+     * Normaliza el correo, revisa el formato y que no este repetido por otro
+     * usuario. El idActual se excluye al editar el propio perfil.
+     */
     private String validarCorreo(String correo, String idActual) {
         String limpio = AutenticacionServicio.normalizarCorreo(correo);
         if (limpio == null || limpio.isBlank() || !CORREO.matcher(limpio).matches()) {
@@ -354,13 +391,22 @@ public class UsuarioServicio {
         return limpio;
     }
 
+    /**
+     * La clave es obligatoria para crear usuarios y debe tener al menos 6
+     * caracteres. Tambien se rechaza si son solo espacios, porque el login
+     * despues no la aceptaria.
+     */
     private String validarClaveObligatoria(String clave) {
-        if (clave == null || clave.length() < 6) {
+        if (clave == null || clave.isBlank() || clave.length() < 6) {
             throw new DatosInvalidos("La clave debe tener al menos 6 caracteres");
         }
         return clave;
     }
 
+    /**
+     * Valida la relacion con el capataz segun el rol. Los roles que no son
+     * OBRERO no llevan capataz; un OBRERO si o si necesita uno activo.
+     */
     private String validarCapataz(Rol rol, String capatazId, String propioId) {
         if (rol == Rol.CAPATAZ) {
             if (limpiar(capatazId) != null) {
@@ -397,6 +443,9 @@ public class UsuarioServicio {
         return capataz.id();
     }
 
+    /**
+     * Convierte el texto a Rol y deja fuera ADMIN para las altas normales.
+     */
     private Rol parseRolNuevo(String texto) {
         Rol rol = parseRol(texto);
         if (rol == Rol.ADMIN) {
@@ -405,6 +454,10 @@ public class UsuarioServicio {
         return rol;
     }
 
+    /**
+     * Lee el rol sin importar mayusculas o espacios. Si no existe, responde 400
+     * en vez de dejar que falle el enum.
+     */
     private Rol parseRol(String texto) {
         if (texto == null || texto.isBlank()) {
             throw new DatosInvalidos("El rol es obligatorio");
@@ -416,6 +469,9 @@ public class UsuarioServicio {
         }
     }
 
+    /**
+     * Deja el filtro de rol en el nombre que usa la tabla (por ejemplo OBRERO).
+     */
     private String normalizarFiltroRol(String rol) {
         if (rol == null || rol.isBlank()) {
             return null;
@@ -427,10 +483,16 @@ public class UsuarioServicio {
         }
     }
 
+    /**
+     * Devuelve null cuando el texto viene vacio o solo con espacios.
+     */
     private String limpiar(String valor) {
         return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
+    /**
+     * Genera un id simple para los usuarios nuevos, por ejemplo USR-ABC123.
+     */
     private String nuevoId() {
         String sufijo = UUID.randomUUID().toString().replace("-", "")
                 .substring(0, 12)
@@ -438,6 +500,9 @@ public class UsuarioServicio {
         return "USR-" + sufijo;
     }
 
+    /**
+     * Arma una clave temporal usando letras y numeros faciles de leer.
+     */
     private String generarClaveTemporal() {
         StringBuilder clave = new StringBuilder(LARGO_CLAVE_TEMPORAL);
         for (int i = 0; i < LARGO_CLAVE_TEMPORAL; i++) {

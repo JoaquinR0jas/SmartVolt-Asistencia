@@ -39,6 +39,9 @@ public class UsuarioRepositorio {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Busca una cuenta por id, incluyendo las inactivas.
+     */
     public Optional<UsuarioCuenta> buscarPorId(String id) {
         return jdbc.query(
                 "SELECT " + COLUMNAS + " FROM usuarios WHERE id = ?",
@@ -47,6 +50,9 @@ public class UsuarioRepositorio {
         ).stream().findFirst();
     }
 
+    /**
+     * Busca por correo. El servicio lo normaliza antes de llamar aca.
+     */
     public Optional<UsuarioCuenta> buscarPorCorreo(String correo) {
         return jdbc.query(
                 "SELECT " + COLUMNAS + " FROM usuarios WHERE correo = ?",
@@ -55,6 +61,9 @@ public class UsuarioRepositorio {
         ).stream().findFirst();
     }
 
+    /**
+     * Filtro dinamico de usuarios: agrega rol y capataz solo si vienen.
+     */
     public List<Usuario> listar(String rol, String capatazId) {
         StringBuilder sql = new StringBuilder("SELECT " + COLUMNAS + " FROM usuarios WHERE 1 = 1");
         List<Object> argumentos = new ArrayList<>();
@@ -75,6 +84,9 @@ public class UsuarioRepositorio {
                 .toList();
     }
 
+    /**
+     * Devuelve solo los OBRERO que dependen del capataz indicado.
+     */
     public List<Usuario> listarCuadrilla(String capatazId) {
         return jdbc.query(
                 "SELECT " + COLUMNAS + " FROM usuarios WHERE rol = 'OBRERO' AND capatazId = ? "
@@ -86,6 +98,9 @@ public class UsuarioRepositorio {
                 .toList();
     }
 
+    /**
+     * Cuenta los ADMIN activos para no dejar la API sin administrador.
+     */
     public int contarAdminsActivos() {
         Integer cantidad = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM usuarios WHERE rol = 'ADMIN' AND activo = 1",
@@ -93,6 +108,9 @@ public class UsuarioRepositorio {
         return cantidad == null ? 0 : cantidad;
     }
 
+    /**
+     * Inserta una cuenta nueva; el correo tiene UNIQUE en la tabla.
+     */
     public void insertar(UsuarioCuenta usuario) {
         jdbc.update("""
                 INSERT INTO usuarios
@@ -111,6 +129,9 @@ public class UsuarioRepositorio {
         );
     }
 
+    /**
+     * Actualiza todos los campos editables de una cuenta por su id.
+     */
     public void actualizar(UsuarioCuenta usuario) {
         jdbc.update("""
                 UPDATE usuarios SET

@@ -10,7 +10,6 @@ import cl.smartvolt.asistencia.datos.mensajeDeRed
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Clima
 import cl.smartvolt.asistencia.modelo.Faena
-import cl.smartvolt.asistencia.modelo.faenaPorDefecto
 import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.Jornada
 import cl.smartvolt.asistencia.util.Sesion
@@ -25,10 +24,11 @@ import kotlinx.coroutines.launch
 fun Repositorio.leyoDeCache(): Boolean =
     (this as? CacheObservable)?.usandoCache?.value == true
 
-// Datos que muestra la pantalla de inicio
+// Datos que muestra la pantalla de inicio. La faena es null hasta que el
+// administrador la configura; así no mostramos una faena de ejemplo falsa.
 data class InicioUiState(
     val cargando: Boolean = true,
-    val faena: Faena = faenaPorDefecto(),
+    val faena: Faena? = null,
     val jornada: Jornada = Jornada(),
     val pendientes: Int = 0,
     val clima: Clima? = null,
@@ -65,25 +65,34 @@ class InicioViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
             try {
-                val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
+                // Sin faena configurada no inventamos coordenadas ni clima.
+                val faena = repositorio.obtenerFaena(siteId)
                 val marcas = repositorio.listarAsistencias(siteId = null, workerId = workerId)
+                val deHoy = marcas.filter { Fechas.esHoy(it.timestampMillis) }
                 _uiState.update {
                     it.copy(
                         cargando = false,
                         faena = faena,
                         jornada = Fechas.estadoJornada(marcas),
-                        pendientes = marcas.count { marca ->
+                        pendientes = deHoy.count { marca ->
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
                         clima = null,
-                        climaCargando = true,
-                        climaError = null,
+                        climaCargando = faena != null,
+                        climaError = if (faena == null) {
+                            "Configura la faena para ver el clima."
+                        } else {
+                            null
+                        },
                         deCache = repositorio.leyoDeCache(),
                         error = null
                     )
                 }
-                // El clima se pide aparte para no bloquear la pantalla.
-                cargarClima(faena.latitude, faena.longitude)
+                // El clima se pide aparte para no bloquear la pantalla y solo si
+                // existe una faena real con coordenadas.
+                if (faena != null) {
+                    cargarClima(faena.latitude, faena.longitude)
+                }
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (error: Exception) {

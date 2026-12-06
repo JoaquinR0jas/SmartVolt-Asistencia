@@ -23,6 +23,10 @@ public class ConfiguracionBaseDatos {
 
     private static final Logger log = LoggerFactory.getLogger(ConfiguracionBaseDatos.class);
 
+    /**
+     * Crea el DataSource de SQLite. Antes revisa que la ruta se pueda escribir
+     * y, si no, usa el plan B de /tmp.
+     */
     @Bean
     public DataSource dataSource(@Value("${smartvolt.db-path}") String rutaBase) throws IOException {
         Path archivo = resolverRutaEscribible(Path.of(rutaBase).toAbsolutePath());
@@ -37,6 +41,10 @@ public class ConfiguracionBaseDatos {
         return dataSource;
     }
 
+    /**
+     * Prueba crear la carpeta y el archivo. Si algo falla, devuelve /tmp para
+     * que la API igual pueda arrancar (en Render free ese es el camino normal).
+     */
     private Path resolverRutaEscribible(Path archivo) throws IOException {
         Path carpeta = archivo.getParent();
         if (carpeta != null) {
