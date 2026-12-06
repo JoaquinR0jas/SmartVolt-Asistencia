@@ -117,7 +117,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     // WorkManager envía las marcas y solicitudes pendientes cuando hay red.
-    implementation(libs.androidx.work.runtime.ktx)
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
