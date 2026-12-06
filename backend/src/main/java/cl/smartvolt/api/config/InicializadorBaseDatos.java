@@ -19,14 +19,20 @@ import cl.smartvolt.api.repositorio.UsuarioRepositorio;
 import cl.smartvolt.api.servicio.AutenticacionServicio;
 
 /**
- * Crea las tablas al arrancar, siembra la faena por defecto y el administrador
- * inicial. Ya no se cargan asistencias ni solicitudes de ejemplo.
+ * Crea las tablas al arrancar, siembra la faena por defecto, el administrador
+ * inicial y las cuentas demo de capataz y obrero. Ya no se cargan asistencias
+ * ni solicitudes de ejemplo.
  */
 @Component
 public class InicializadorBaseDatos implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(InicializadorBaseDatos.class);
     private static final String ADMIN_ID = "ADM-001";
+    private static final String CAPATAZ_ID = "CAP-001";
+    private static final String OBRERO_ID = "OBR-001";
+    private static final String CAPATAZ_CORREO = "capataz@smartvolt.cl";
+    private static final String OBRERO_CORREO = "obrero@smartvolt.cl";
+    private static final String CLAVE_DEMO = "demo1234";
 
     private final JdbcTemplate jdbc;
     private final FaenaRepositorio faenas;
@@ -65,6 +71,7 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         crearTablas();
         sembrarFaenaPorDefecto();
         sembrarAdmin();
+        sembrarCuentasDemo();
     }
 
     /**
@@ -202,5 +209,57 @@ public class InicializadorBaseDatos implements ApplicationRunner {
                 System.currentTimeMillis()
         ));
         log.info("Administrador {} sembrado con correo {}", nombre, correo.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Crea las cuentas de capataz y obrero para la demo. Se crean una sola vez y
+     * se pueden usar desde el primer arranque de la base local.
+     */
+    private void sembrarCuentasDemo() {
+        sembrarUsuarioDemo(CAPATAZ_ID, "Julian Silva", CAPATAZ_CORREO, Rol.CAPATAZ, null);
+        String capatazAsignado = usuarios.buscarPorCorreo(CAPATAZ_CORREO)
+                .map(UsuarioCuenta::id)
+                .orElse(null);
+        sembrarUsuarioDemo(OBRERO_ID, "Valentina Vargas", OBRERO_CORREO, Rol.OBRERO, capatazAsignado);
+    }
+
+    /**
+     * Inserta una cuenta de demostracion si su correo y su id estan libres.
+     */
+    private void sembrarUsuarioDemo(
+            String id,
+            String nombre,
+            String correo,
+            Rol rol,
+            String capatazId
+    ) {
+        String normalizado = AutenticacionServicio.normalizarCorreo(correo);
+        if (normalizado == null || normalizado.isBlank()) {
+            log.warn("El correo de la cuenta demo {} esta vacio; no se siembra", rol);
+            return;
+        }
+        if (usuarios.buscarPorCorreo(normalizado).isPresent()) {
+            return;
+        }
+        if (usuarios.buscarPorId(id).isPresent()) {
+            log.warn("El id {} ya esta ocupado; no se siembra la cuenta {}", id, rol);
+            return;
+        }
+        if (capatazId != null && usuarios.buscarPorId(capatazId).isEmpty()) {
+            log.warn("No existe el capataz {} para la cuenta demo {}", capatazId, rol);
+        }
+
+        usuarios.insertar(new UsuarioCuenta(
+                id,
+                nombre,
+                normalizado,
+                encoder.encode(CLAVE_DEMO),
+                rol,
+                faenaPorDefecto,
+                capatazId,
+                true,
+                System.currentTimeMillis()
+        ));
+        log.info("Cuenta demo {} sembrada con correo {}", rol, normalizado);
     }
 }
