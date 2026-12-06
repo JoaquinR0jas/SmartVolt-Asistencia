@@ -45,14 +45,25 @@ microservicio Spring Boot con base SQLite.
 | `CAPATAZ` | Panel y consulta de su propia cuadrilla. No administra usuarios. |
 | `OBRERO` | Marca entrada/salida, ve su historial, solicita horas extra y edita su perfil. |
 
-Credenciales del administrador sembrado por el backend:
+Cuentas sembradas por el backend al arrancar con una base nueva:
 
 ```
+Administrador
 Correo: joaq.rojasl@duocuc.cl
 Clave:  admin1234
+
+Capataz
+Correo: capataz@smartvolt.cl
+Clave:  demo1234
+
+Obrero
+Correo: obrero@smartvolt.cl
+Clave:  demo1234
 ```
 
-Se pueden cambiar con `ADMIN_CORREO` y `ADMIN_CLAVE` antes de arrancar el backend.
+El obrero queda asignado a la cuadrilla del capataz. Las cuentas no se duplican si
+el correo ya existe. El administrador se puede cambiar con `ADMIN_CORREO` y
+`ADMIN_CLAVE` antes de arrancar el backend.
 
 ## Arquitectura
 

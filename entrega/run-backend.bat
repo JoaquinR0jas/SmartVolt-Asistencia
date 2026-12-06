@@ -25,6 +25,11 @@ echo  URL local:     http://localhost:8080
 echo  Emulador:      http://10.0.2.2:8080/
 echo  Telefono:      http://IP_DEL_PC:8080/
 echo.
+echo  Cuentas de demostracion:
+echo    Admin:    joaq.rojasl@duocuc.cl / admin1234
+echo    Capataz:  capataz@smartvolt.cl / demo1234
+echo    Obrero:   obrero@smartvolt.cl / demo1234
+echo.
 
 "%JAVA_CMD%" -jar "%~dp0smartvolt-api.jar" --server.port=8080
 pause

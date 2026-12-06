@@ -75,19 +75,20 @@ http://192.168.1.36:8080/
 ```
 
 7. Tocar Probar. Debe aparecer "Conexión OK". Luego Guardar.
-8. Iniciar sesión con el administrador:
+8. Iniciar sesión con cualquiera de las tres cuentas sembradas:
 
 ```text
-Correo: joaq.rojasl@duocuc.cl
-Clave:  admin1234
+Administrador: joaq.rojasl@duocuc.cl / admin1234
+Capataz:       capataz@smartvolt.cl / demo1234
+Obrero:        obrero@smartvolt.cl / demo1234
 ```
 
 9. Aceptar los permisos de ubicación, Bluetooth y notificaciones. Activar la ubicación del
    teléfono y, si es posible, la precisión alta.
 10. En Gestión, abrir Faena y revisar el nombre, la dirección, el radio y el centro GPS. El
     administrador puede usar "Usar mi ubicación actual" para fijar el centro.
-11. Crear un capataz y un obrero desde Gestión, Usuarios. El obrero necesita un capataz
-    asignado para aparecer en la cuadrilla.
+11. En Gestión, Usuarios, comprobar que ya aparecen el capataz Julian Silva y el obrero
+    Valentina Vargas. El obrero queda asignado a la cuadrilla del capataz.
 12. Cerrar sesión y entrar con el obrero para probar la marcación. La marca exige estar dentro
     del radio de la faena y detectar la baliza BLE.
 
@@ -232,5 +233,5 @@ rutas protegidas.
 | `SmartVolt-Guion-Exposicion.docx` y `.pdf` | Guion de la presentación. |
 | `README-EXAMEN.md` | Documento completo de la entrega. |
 
-El APK mide 13.593.065 bytes y el JAR 40.984.642 bytes. Las credenciales del administrador son
-de demostración y deben cambiarse antes de usar el sistema con datos reales.
+El APK mide 13.593.065 bytes y el JAR 40.985.557 bytes. Las credenciales de demostración
+deben cambiarse antes de usar el sistema con datos reales.

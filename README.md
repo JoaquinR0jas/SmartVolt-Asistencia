@@ -88,9 +88,13 @@ red, la pantalla muestra el error; no hay una cola offline.
 | Rol | Cómo se obtiene | Credenciales |
 |---|---|---|
 | Administrador | Lo siembra el backend al arrancar | `ADMIN_CORREO` y `ADMIN_CLAVE`; por defecto `joaq.rojasl@duocuc.cl` / `admin1234` |
+| Capataz | Lo siembra el backend al arrancar | `capataz@smartvolt.cl` / `demo1234` |
+| Obrero | Lo siembra el backend al arrancar | `obrero@smartvolt.cl` / `demo1234` |
 | Supervisor | Lo crea un administrador en Usuarios | Correo y clave definidos al crearlo |
-| Capataz | Lo crea un administrador en Usuarios | Correo y clave definidos al crearlo |
-| Obrero | Registro público en la app o creación por un administrador | Las que elige al registrarse |
+
+Las cuentas de capataz y obrero se crean una sola vez, cuando el backend arranca con
+una base nueva. El obrero queda asignado a la cuadrilla del capataz. No se duplican si
+el correo ya existe.
 
 El registro público (`POST /api/auth/registro`) siempre crea un OBRERO y devuelve la sesión
 iniciada. La recuperación (`POST /api/auth/recuperar`) genera una clave temporal y, si el
