@@ -1,237 +1,201 @@
-# Cómo ejecutar SmartVolt en otro PC y en otro teléfono
+# Cómo ejecutar SmartVolt
 
-Esta guía deja la aplicación funcionando desde cero. El backend se ejecuta en el PC y la app
-se conecta por la red local. También incluye la alternativa con Docker y los pasos para
-compilar desde el código fuente.
+SmartVolt tiene dos formas de uso:
 
-## 1. Lo que se necesita
+1. Solo la app. Funciona sin backend, con las cuentas y la faena guardadas en el teléfono.
+2. La app con backend. El backend es opcional y sirve para sincronizar marcas, solicitudes y la faena.
 
-- PC con Windows 10 u 11.
-- Java 17 instalado. En PowerShell se comprueba con `java -version`.
-- El teléfono con Android 7.0 o superior y la app instalada.
-- El PC y el teléfono conectados a la misma red Wi-Fi.
-- La carpeta `entrega/` de este repositorio o el ZIP de la entrega.
-- Para la marcación completa: ubicación GPS y una baliza Bluetooth BLE compatible. Sin baliza,
-  la app muestra "No encontrada" y no deja registrar la marca; esto es parte del diseño de
-  presencia física.
+## 1. Lo más rápido: solo la app
 
-## 2. Inicio rápido en otro PC
+1. Instala `SmartVolt-Asistencia.apk` en el teléfono.
+2. Abre la aplicación.
+3. Inicia sesión con una de las cuentas locales:
 
-1. Copiar el repositorio o descomprimir la entrega.
-2. Abrir PowerShell en la carpeta `entrega`.
-3. Ejecutar:
+| Rol | Correo | Clave |
+|---|---|---|
+| Administrador | joaq.rojasl@duocuc.cl | admin1234 |
+| Capataz | capataz@smartvolt.cl | demo1234 |
+| Obrero | obrero@smartvolt.cl | demo1234 |
 
-```powershell
-.\run-backend.bat
+No necesitas backend, Wi-Fi ni configurar una URL para entrar.
+
+La app ya trae la faena FAENA-DEMO-01, los tres perfiles y el resto de las pantallas. No trae marcas de ejemplo.
+
+Las marcas se guardan en Room dentro del teléfono y quedan con estado pendiente. Si después configuras el backend, WorkManager las envía cuando hay red.
+
+## 2. Backend opcional de sincronización
+
+El backend no autentica usuarios. Solo recibe datos.
+
+Requisitos:
+
+- Java 17 o superior.
+- El archivo `smartvolt-api.jar`.
+- La ventana del backend debe quedar abierta mientras se sincroniza.
+
+En Windows:
+
+```bat
+cd SmartVolt-Asistencia\entrega
+run-backend.bat
 ```
 
-El script busca Java, crea la base `%TEMP%\smartvolt-demo.db` y publica el servicio en el puerto
-8080. Debe quedar abierta la ventana mientras se usa la app.
-
-4. En otra terminal, comprobar el servicio:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/api/health
-```
-
-La respuesta debe ser `status : ok`.
-
-5. Abrir Swagger en el navegador:
+Comprueba en el PC:
 
 ```text
-http://localhost:8080/swagger-ui.html
+http://localhost:8080/api/health
 ```
 
-6. Obtener la IP del PC:
+Debe responder:
 
-```powershell
-ipconfig
+```json
+{"status":"ok"}
 ```
 
-Buscar la dirección IPv4 de la red Wi-Fi, por ejemplo `192.168.1.36`.
-
-7. Si el teléfono no conecta, permitir Java en el firewall de Windows. Desde PowerShell como
-   administrador:
-
-```powershell
-New-NetFirewallRule -DisplayName "SmartVolt API 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
-```
-
-No hace falta abrir el puerto en el router para una demo en la misma red. No se recomienda
-exponer este backend a Internet: es una demo académica.
-
-## 3. Instalar y configurar la app en el teléfono
-
-1. Copiar `entrega/SmartVolt-Asistencia.apk` al teléfono.
-2. Permitir la instalación de aplicaciones de origen desconocido para el explorador de archivos.
-3. Instalar el APK. Si ya había otra versión con la misma aplicación, desinstalarla primero
-   para evitar conflictos de firma.
-4. Conectar el teléfono a la misma red Wi-Fi del PC.
-5. Abrir SmartVolt. En la pantalla de inicio de sesión tocar la fila del servidor.
-6. Escribir la URL del PC con la IP obtenida y el puerto:
+Swagger queda en:
 
 ```text
-http://192.168.1.36:8080/
+http://localhost:8080/swagger-ui/index.html
 ```
 
-7. Tocar Probar. Debe aparecer "Conexión OK". Luego Guardar.
-8. Iniciar sesión con cualquiera de las tres cuentas sembradas:
+### Conectar el teléfono por USB
+
+Si tienes el teléfono conectado con depuración USB, no necesitas Wi-Fi:
+
+```powershell
+adb reverse tcp:8080 tcp:8080
+```
+
+En la app abre `Servidor` y escribe:
 
 ```text
-Administrador: joaq.rojasl@duocuc.cl / admin1234
-Capataz:       capataz@smartvolt.cl / demo1234
-Obrero:        obrero@smartvolt.cl / demo1234
+http://127.0.0.1:8080/
 ```
 
-9. Aceptar los permisos de ubicación, Bluetooth y notificaciones. Activar la ubicación del
-   teléfono y, si es posible, la precisión alta.
-10. En Gestión, abrir Faena y revisar el nombre, la dirección, el radio y el centro GPS. El
-    administrador puede usar "Usar mi ubicación actual" para fijar el centro.
-11. En Gestión, Usuarios, comprobar que ya aparecen el capataz Julian Silva y el obrero
-    Valentina Vargas. El obrero queda asignado a la cuadrilla del capataz.
-12. Cerrar sesión y entrar con el obrero para probar la marcación. La marca exige estar dentro
-    del radio de la faena y detectar la baliza BLE.
+Toca `Probar`, espera `Conexión OK`, toca `Guardar` y vuelve a la app. El login sigue siendo local.
 
-En el emulador de Android Studio la URL es `http://10.0.2.2:8080/` y no se necesita la IP del
-PC. La baliza Bluetooth no existe en el emulador, así que la marcación completa se prueba en
-un teléfono con una baliza física.
+### Conectar el teléfono por Wi-Fi
 
-## 4. Alternativa con Docker
+1. En el PC ejecuta `ipconfig` y anota la IPv4 de Wi-Fi o Ethernet.
+2. En el teléfono abre Chrome y prueba `http://IP_DEL_PC:8080/api/health`.
+3. Si responde, en la app abre `Servidor` y escribe `http://IP_DEL_PC:8080/`.
+4. Toca `Probar`, `Guardar` y usa la app.
+
+Si el navegador del teléfono no carga, permite el puerto 8080 en el firewall de Windows:
+
+```powershell
+New-NetFirewallRule -DisplayName "SmartVolt API 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any
+```
+
+El teléfono y el PC deben estar en la misma red. Si la red del lugar bloquea la comunicación entre dispositivos, usa el cable USB con `adb reverse`.
+
+## 3. Backend con Docker
 
 Si el PC tiene Docker Desktop:
 
 ```powershell
+cd SmartVolt-Asistencia
 docker compose up --build -d
 ```
 
-Comprobar:
+Comprueba:
 
-```powershell
-Invoke-RestMethod http://localhost:8080/api/health
+```text
+http://localhost:8080/api/health
+http://localhost:8080/swagger-ui/index.html
 ```
 
-Detener:
+Para detenerlo:
 
 ```powershell
 docker compose down
 ```
 
-El `docker-compose.yml` guarda la base en el volumen `smartvolt-data`. La imagen final no se
-volvió a construir después del último cambio de Swagger, pero el código y el `Dockerfile`
-están en el repositorio. El JAR de `entrega/` ya está compilado y probado fuera de Docker.
+El `Dockerfile`, el `docker-compose.yml` y el `render.yaml` están en el repositorio. En este entorno no había Docker instalado, así que el contenedor no se pudo probar aquí. La alternativa sin Docker es `run-backend.bat`.
 
-## 5. Ejecutar el JAR sin el script
+## 4. Abrir el proyecto en Android Studio
 
-Desde la carpeta `entrega`:
-
-```powershell
-java -jar smartvolt-api.jar --server.port=8080
-```
-
-Variables opcionales:
-
-```powershell
-$env:SMARTVOLT_DB_PATH = "C:\ruta\smartvolt.db"
-$env:ADMIN_CORREO = "joaq.rojasl@duocuc.cl"
-$env:ADMIN_CLAVE = "admin1234"
-java -jar smartvolt-api.jar --server.port=8080
-```
-
-La base de `run-backend.bat` está en `%TEMP%\smartvolt-demo.db`. Para empezar de cero, detener
-el backend, borrar ese archivo y volver a arrancar. Al arrancar se crean la faena y el
-administrador si no existen.
-
-## 6. Compilar la app desde el código fuente
-
-Requisitos: Android Studio reciente, JDK 17 y Android SDK.
-
-Crear `local.properties` en la raíz del repositorio con la ruta del SDK:
+1. Clona el repositorio.
+2. Abre la carpeta raíz en Android Studio.
+3. Usa JDK 17 para Gradle.
+4. Crea `local.properties` con la ruta del SDK de Android:
 
 ```properties
 sdk.dir=C\:\\Users\\TU_USUARIO\\AppData\\Local\\Android\\Sdk
 ```
 
-Compilar debug:
+5. Compila:
 
-```powershell
-.\gradlew.bat assembleDebug
+```bat
+gradlew.bat testDebugUnitTest assembleDebug
 ```
 
-Compilar release firmado:
+Para generar el APK release:
 
-```powershell
-.\gradlew.bat assembleRelease `
-  -PsmartvoltApiUrl=http://192.168.1.36:8080/ `
-  --no-configuration-cache --console=plain
+```bat
+gradlew.bat assembleRelease -PsmartvoltApiUrl=https://smartvolt-api-joaquin.onrender.com/
 ```
 
-El APK firmado queda en `app/build/outputs/apk/release/app-release.apk`. La firma usa
-`app/smartvolt-release.jks` y `keystore.properties`, ambos versionados para la entrega.
-
-## 7. Backend desde el código fuente
-
-```powershell
-cd backend
-$env:JAVA_HOME = "C:\ruta\a\jdk-17"
-.\gradlew.bat bootRun
-```
-
-Para probar y generar el JAR:
-
-```powershell
-.\gradlew.bat clean test bootJar --console=plain
-```
-
-El resultado queda en `backend/build/libs/smartvolt-api.jar`.
-
-## 8. Swagger y pruebas rápidas
-
-Swagger:
+El APK queda en:
 
 ```text
-http://localhost:8080/swagger-ui.html
-http://localhost:8080/swagger-ui/index.html
-http://localhost:8080/v3/api-docs
+app\build\outputs\apk\release\app-release.apk
 ```
 
-Login desde PowerShell:
+El proyecto incluye el keystore y `keystore.properties`, así que la firma funciona en otro PC. No copies una versión debug sobre la release si Android rechaza la instalación por firma distinta; desinstala primero la versión anterior.
 
-```powershell
-$login = Invoke-RestMethod -Method Post `
-  -Uri http://localhost:8080/api/auth/login `
-  -ContentType "application/json" `
-  -Body '{"correo":"joaq.rojasl@duocuc.cl","clave":"admin1234"}'
-$login.usuario
-```
+## 5. Qué hace cada perfil
 
-El campo `token` de la respuesta se usa con `Authorization: Bearer ...` en Swagger o en las
-rutas protegidas.
+- Administrador: administra usuarios locales, faena, horas extra y registro del mes.
+- Capataz: revisa su cuadrilla, las marcas y las solicitudes.
+- Obrero: registra entrada y salida, consulta su historial y pide horas extra.
 
-## 9. Problemas frecuentes
+El supervisor existe como rol y se puede crear desde la administración local.
 
-- "No se pudo conectar" en la app: revisar que el backend siga abierto, que la IP sea la del
-  PC, que el teléfono esté en la misma Wi-Fi y que el firewall permita el puerto 8080.
-- La app usa la URL de Render por defecto. Si Render está dormido o responde 500, cambiar la
-  URL en el diálogo Servidor por la IP local del PC.
-- Error de firma al instalar el APK: desinstalar la versión anterior y volver a instalar.
-- Error de base de datos: detener el backend, borrar `%TEMP%\smartvolt-demo.db` y arrancar de
-  nuevo. En Docker, borrar el volumen si se necesita reiniciar los datos.
-- La marcación no se habilita: revisar GPS, radio de la faena y baliza Bluetooth. La baliza
-  debe estar encendida y cerca; el emulador no la detecta.
-- El servicio Render puede dormir en el plan gratuito y su base es efímera. Para la defensa,
-  usar el backend local y dejar Render como alternativa.
+## 6. Dónde quedan los datos
 
-## 10. Archivos de la entrega
+En el teléfono:
+
+- `usuarios`: los tres perfiles y los usuarios que cree el administrador.
+- `faenas`: la faena configurada.
+- `asistencias`: las marcas, primero con estado `PENDIENTE`.
+- `solicitudes_horas_extra`: las solicitudes de horas extra.
+
+La base local de Room se crea al abrir la app.
+
+En el backend:
+
+- SQLite con `faenas`, `asistencias` y `solicitudes_horas_extra`.
+- No hay tabla de usuarios ni login.
+- La base local del backend se puede borrar sin afectar los datos del teléfono.
+
+Las marcas pendientes se envían con WorkManager cuando hay red y el backend está configurado. Si no hay backend, la app sigue funcionando.
+
+## 7. Problemas frecuentes
+
+La app no inicia sesión:
+revisa que estés usando una de las cuentas locales. El backend no valida el login.
+
+La sincronización queda pendiente:
+revisa la URL en `Servidor`, abre `/api/health` en el navegador del teléfono y confirma que el backend esté corriendo.
+
+`Port 8080 was already in use`:
+cierra el proceso que ocupa el puerto o cambia el puerto al arrancar el jar.
+
+Docker no está instalado:
+usa `run-backend.bat`. El backend no necesita Docker para funcionar.
+
+El teléfono no ve el PC por Wi-Fi:
+usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
+
+## 8. Archivos de la entrega
 
 | Archivo | Uso |
 |---|---|
-| `SmartVolt-Asistencia.apk` | App firmada para instalar en el teléfono. |
-| `smartvolt-api.jar` | Backend Spring Boot con Swagger incluido. |
-| `run-backend.bat` | Arranca el backend en Windows con Java 17. |
-| `keystore.properties` y `smartvolt-release.jks` | Firma del APK release. |
-| `SmartVolt-Guia-Simple.docx` y `.pdf` | Guía general del proyecto. |
-| `SmartVolt-Guion-Exposicion.docx` y `.pdf` | Guion de la presentación. |
-| `README-EXAMEN.md` | Documento completo de la entrega. |
-
-El APK mide 13.593.065 bytes y el JAR 40.985.557 bytes. Las credenciales de demostración
-deben cambiarse antes de usar el sistema con datos reales.
+| SmartVolt-Asistencia.apk | Aplicación Android firmada |
+| smartvolt-api.jar | Backend opcional de sincronización |
+| run-backend.bat | Arranca el backend con Java |
+| README-EJECUCION.md | Este documento |
+| README-EXAMEN.md | Resumen para la entrega |
+| SmartVolt-Guia-Simple.docx / .pdf | Guía general |
+| SmartVolt-Guion-Exposicion.docx / .pdf | Guion de la presentación |
