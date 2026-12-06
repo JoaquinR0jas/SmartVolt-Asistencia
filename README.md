@@ -72,6 +72,13 @@ http://localhost:8080/api/health
 docker compose up --build -d
 ```
 
+Si el puerto 8080 ya está ocupado, elige otro sin tocar el contenedor:
+
+```powershell
+$env:SMARTVOLT_API_PORT="8081"
+docker compose up --build -d
+```
+
 Los archivos `backend/Dockerfile`, `docker-compose.yml` y `render.yaml` están incluidos. La alternativa sin Docker es `run-backend.bat`.
 
 ### Conectar la app con el backend

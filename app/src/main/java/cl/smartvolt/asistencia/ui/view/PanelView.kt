@@ -24,8 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Login
-import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
@@ -177,7 +177,7 @@ fun PanelView(
                         valor = estado.conSalida.toString(),
                         etiqueta = "Con salida",
                         detalle = "Salida registrada hoy",
-                        icon = Icons.Outlined.Logout,
+                        icon = Icons.AutoMirrored.Outlined.Logout,
                         tone = StatusTone.NEUTRAL,
                         modifier = Modifier.weight(1f)
                     )
@@ -362,13 +362,13 @@ private fun FilaTrabajador(workerId: String, nombre: String, marcas: List<Asiste
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Marca(
-                    icon = Icons.Outlined.Login,
+                    icon = Icons.AutoMirrored.Outlined.Login,
                     etiqueta = "Entrada",
                     millis = entrada?.timestampMillis,
                     modifier = Modifier.weight(1f)
                 )
                 Marca(
-                    icon = Icons.Outlined.Logout,
+                    icon = Icons.AutoMirrored.Outlined.Logout,
                     etiqueta = "Salida",
                     millis = salida?.timestampMillis,
                     modifier = Modifier.weight(1f)
