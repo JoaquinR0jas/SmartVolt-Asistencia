@@ -75,6 +75,33 @@ public class AsistenciaRepositorio {
     }
 
     /**
+     * Guarda una marca del lote de sincronizacion. Si el id ya existe, SQLite
+     * ignora la fila (INSERT OR IGNORE), de modo que reenviar el lote es
+     * idempotente. Devuelve 1 si inserto y 0 si ya estaba.
+     */
+    public int insertarSiNoExiste(Asistencia asistencia) {
+        return jdbc.update("""
+                INSERT OR IGNORE INTO asistencias
+                    (id, workerId, siteId, timestampMillis, type, latitude, longitude,
+                     accuracyMeters, beaconId, rssi, mockSignal, syncState)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                asistencia.id(),
+                asistencia.workerId(),
+                asistencia.siteId(),
+                asistencia.timestampMillis(),
+                asistencia.type(),
+                asistencia.latitude(),
+                asistencia.longitude(),
+                asistencia.accuracyMeters(),
+                asistencia.beaconId(),
+                asistencia.rssi(),
+                asistencia.mockSignal() ? 1 : 0,
+                asistencia.syncState()
+        );
+    }
+
+    /**
      * Guarda una marca nueva. El id lo genera la app Android.
      */
     public void insertar(Asistencia asistencia) {

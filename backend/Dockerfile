@@ -1,6 +1,7 @@
 # Etapa 1: compilar con JDK 17 y el wrapper incluido.
 # El contexto de build es la raiz del repositorio, para que funcione igual en
-# Docker Compose, Render y Railway.
+# Docker Compose, Render y Railway. El backend solo sirve sincronizacion:
+# no hay login ni variables de usuarios.
 FROM eclipse-temurin:17-jdk-alpine AS build
 
 WORKDIR /workspace

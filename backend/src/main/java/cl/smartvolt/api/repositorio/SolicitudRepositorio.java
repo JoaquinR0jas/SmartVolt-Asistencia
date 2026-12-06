@@ -96,6 +96,34 @@ public class SolicitudRepositorio {
     }
 
     /**
+     * Inserta una solicitud del lote de sincronizacion. Si el approvalId ya
+     * existe, SQLite ignora la fila (INSERT OR IGNORE). Devuelve 1 si inserto
+     * y 0 si ya estaba.
+     */
+    public int insertarSiNoExiste(SolicitudHoraExtra solicitud) {
+        return jdbc.update("""
+                INSERT OR IGNORE INTO solicitudes_horas_extra
+                    (approvalId, workerId, siteId, dateMillis, authorizedStartMillis,
+                     authorizedEndMillis, approverRole, approverId, status, reason,
+                     decisionNote, createdAtMillis)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                solicitud.approvalId(),
+                solicitud.workerId(),
+                solicitud.siteId(),
+                solicitud.dateMillis(),
+                solicitud.authorizedStartMillis(),
+                solicitud.authorizedEndMillis(),
+                solicitud.approverRole(),
+                solicitud.approverId(),
+                solicitud.status(),
+                solicitud.reason(),
+                solicitud.decisionNote(),
+                solicitud.createdAtMillis()
+        );
+    }
+
+    /**
      * Inserta una solicitud nueva. El approvalId es la clave primaria.
      */
     public void insertar(SolicitudHoraExtra solicitud) {

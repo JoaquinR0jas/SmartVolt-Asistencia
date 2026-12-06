@@ -1,0 +1,58 @@
+package cl.smartvolt.api.controlador;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import cl.smartvolt.api.dto.FaenaSolicitud;
+import cl.smartvolt.api.modelo.Asistencia;
+import cl.smartvolt.api.modelo.Faena;
+import cl.smartvolt.api.modelo.SolicitudHoraExtra;
+import cl.smartvolt.api.servicio.SincronizacionServicio;
+
+/**
+ * Endpoints usados por la app para subir los datos guardados sin conexion.
+ * Son publicos: el backend ya no autentica usuarios ni recibe tokens.
+ */
+@RestController
+@RequestMapping("/api/sync")
+public class SincronizacionControlador {
+
+    private final SincronizacionServicio servicio;
+
+    public SincronizacionControlador(SincronizacionServicio servicio) {
+        this.servicio = servicio;
+    }
+
+    /**
+     * POST /api/sync/marcas: recibe un lote de asistencias y responde cuantas
+     * llegaron. Repetir el mismo lote no duplica filas.
+     */
+    @PostMapping("/marcas")
+    public Map<String, Integer> marcas(@RequestBody List<Asistencia> marcas) {
+        return servicio.sincronizarMarcas(marcas);
+    }
+
+    /**
+     * POST /api/sync/solicitudes: recibe un lote de solicitudes de horas extra
+     * y responde cuantas llegaron.
+     */
+    @PostMapping("/solicitudes")
+    public Map<String, Integer> solicitudes(@RequestBody List<SolicitudHoraExtra> solicitudes) {
+        return servicio.sincronizarSolicitudes(solicitudes);
+    }
+
+    /**
+     * PUT /api/sync/faena: guarda la faena completa enviada por la app y
+     * devuelve la version que quedo almacenada.
+     */
+    @PutMapping("/faena")
+    public Faena faena(@RequestBody FaenaSolicitud faena) {
+        return servicio.guardarFaena(faena);
+    }
+}

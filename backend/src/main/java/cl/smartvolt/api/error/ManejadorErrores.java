@@ -26,22 +26,6 @@ public class ManejadorErrores {
     private static final Logger log = LoggerFactory.getLogger(ManejadorErrores.class);
 
     /**
-     * Falta el token o no sirve: 401 con un mensaje simple.
-     */
-    @ExceptionHandler(NoAutorizado.class)
-    public ResponseEntity<Map<String, String>> noAutorizado(NoAutorizado ex) {
-        return respuesta(HttpStatus.UNAUTHORIZED, ex.getMessage());
-    }
-
-    /**
-     * El usuario existe pero su rol no alcanza: 403.
-     */
-    @ExceptionHandler(Prohibido.class)
-    public ResponseEntity<Map<String, String>> prohibido(Prohibido ex) {
-        return respuesta(HttpStatus.FORBIDDEN, ex.getMessage());
-    }
-
-    /**
      * Datos invalidos del cuerpo o de los parametros: 400.
      */
     @ExceptionHandler(DatosInvalidos.class)
@@ -104,7 +88,7 @@ public class ManejadorErrores {
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> datoRepetido(DataIntegrityViolationException ex) {
-        return respuesta(HttpStatus.CONFLICT, "El correo o el id ya esta registrado");
+        return respuesta(HttpStatus.CONFLICT, "El id ya esta registrado");
     }
 
     /**
