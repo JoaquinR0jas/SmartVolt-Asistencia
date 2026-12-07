@@ -14,12 +14,12 @@ Svolt es una aplicación Android para registrar la entrada y la salida de trabaj
 
 El estado real del proyecto para la defensa:
 
-- 28 pruebas automatizadas: 14 de app y 14 de backend, todas en verde.
-- La cobertura no se volvió a medir después del cambio a modo offline. No conviene afirmar un porcentaje que no esté respaldado por un reporte de esta versión. La brecha frente al 80 % del EFT sigue documentada como pendiente.
-- APK final de 13.841.443 bytes y jar de 40.853.027 bytes, generados con JDK 17 desde el commit de esta entrega.
+- 56 pruebas automatizadas: 26 de app y 30 de backend, todas en verde.
+- No hay un reporte de cobertura fresco de esta versión. No se declara un porcentaje.
+- APK final de 13.841.439 bytes y jar de 40.867.705 bytes, generados con JDK 17 desde el commit 5394d08.
 - No se probó en un teléfono físico en esta pasada. GPS, Bluetooth y la interfaz se prueban a mano en el dispositivo. La cámara no forma parte del flujo actual de la app.
 - Docker está declarado en `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`, pero no se pudo levantar porque Docker no estaba instalado en este entorno. No se debe afirmar que el contenedor está probado.
-- El despliegue en Render lo hace el usuario con **Manual Deploy**; esta pasada deja el código probado y pusheado, pero no despliega.
+- El despliegue en Render lo hace el usuario con Manual Deploy. La instancia pública debe redesplegarse para publicar esta versión.
 - La sincronización necesita que el teléfono alcance la URL del backend. Si no la alcanza, la app sigue funcionando y las marcas quedan pendientes.
 
 ## 2. Antes de presentar
@@ -52,7 +52,7 @@ $env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
 4. Probar el arranque del backend desde la carpeta de entrega:
 
 ```powershell
-cd C:\Users\juako\Desktop\SmartVolt-Render\entrega
+cd C:\Users\juako\Desktop\Svolt\Codigo\entrega
 .\run-backend.bat
 ```
 
@@ -84,7 +84,7 @@ Buscar la IPv4 de la Wi-Fi, por ejemplo `192.168.1.36`.
 
 ```powershell
 adb devices
-adb install -r "C:\Users\juako\Desktop\SmartVolt-Render\entrega\Svolt-Asistencia.apk"
+adb install -r "C:\Users\juako\Desktop\Svolt\Codigo\entrega\Svolt-Asistencia.apk"
 ```
 
 9. Abrir la app una vez y dejarla en la pantalla de login. Así se comprueba que arranca y que no hay un error de instalación.
@@ -161,7 +161,7 @@ La base se siembra una sola vez, cuando la tabla de usuarios está vacía. Se ca
 
 El modelo mantiene usuarios, faenas, asistencias y solicitudes. Los usuarios tienen rol, faena y, en el caso del obrero, un capataz asignado. El administrador crea, desactiva y restablece claves locales. El registro, la recuperación y el perfil también trabajan contra Room. La recuperación no envía correo: muestra que el administrador debe restablecer la clave.
 
-Cada marca nace con estado `PENDIENTE`. WorkManager la envía en segundo plano cuando hay red y el backend está configurado. Si no hay red, la marca queda en el teléfono y se reintenta después. La sincronización usa lotes de 50, backoff exponencial e idempotencia por identificador. La API externa es Open-Meteo: se consulta con Retrofit y se muestra el clima de la faena en Inicio. Si Open-Meteo falla, la app no se cae."
+Cada marca nace con estado `PENDIENTE`. WorkManager la envía en segundo plano cuando hay red y el backend está configurado. Si no hay red o la sincronización falla, la marca queda en el teléfono y se reintenta después. Cuando la marca no se puede concretar por geocerca, GPS, baliza, permisos, duplicado, secuencia o error de guardado, se guarda un intento fallido con el motivo. La sincronización usa lotes de 50, backoff exponencial e idempotencia por identificador. Un usuario creado en el teléfono no aparece en el backend hasta que WorkManager sincroniza. La API externa es Open-Meteo: se consulta con Retrofit y se muestra el clima de la faena en Inicio. Si Open-Meteo falla, la app no se cae."
 
 ### 4.4 Demo local, Julián, 5:30 a 8:30
 
@@ -183,11 +183,11 @@ Si en este equipo no hay baliza, muestro el botón bloqueado y explico la regla.
 
 "El backend es un microservicio Spring Boot 3.5.7 con Java 17, JdbcTemplate y SQLite. Corre en el puerto 8080 y ya no autentica usuarios. Su única responsabilidad es recibir datos de sincronización.
 
-Las rutas son nueve: `GET /api/health`, `GET /api/faenas/{siteId}`, `GET /api/usuarios`, `POST /api/sync/usuarios`, `GET /api/asistencias`, `POST /api/sync/marcas`, `GET /api/solicitudes`, `POST /api/sync/solicitudes` y `PUT /api/sync/faena`. No hay login, autenticación remota ni token. La app no pide credenciales al servidor para entrar. El backend sí guarda una tabla `usuarios` con perfiles saneados para que la lista se vea en el navegador: id, nombre, correo, rol, faena, capataz, activo y creadoMillis. No tiene claves, hashes ni PIN; esos datos se quedan en el teléfono.
+Las rutas son once: `GET /api/health`, `GET /api/faenas/{siteId}`, `GET /api/usuarios`, `GET /api/asistencias`, `GET /api/solicitudes`, `GET /api/intentos`, `POST /api/sync/usuarios`, `POST /api/sync/marcas`, `POST /api/sync/solicitudes`, `POST /api/sync/intentos` y `PUT /api/sync/faena`. No hay login, autenticación remota ni token. La app no pide credenciales al servidor para entrar. El backend sí guarda una tabla `usuarios` con perfiles saneados para que la lista se vea en el navegador: id, nombre, correo, rol, faena, capataz, activo, creadoMillis y fechaCreacion. No tiene claves, hashes ni PIN; esos datos se quedan en el teléfono. Al inicio muestra tres perfiles demo y, después de que el teléfono sincroniza, cuatro o cinco, incluido el usuario creado en la app. Si en los registros aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render o Docker, no la app.
 
-Los lotes de usuarios, marcas y solicitudes son idempotentes por identificador. Si WorkManager reenvía un lote porque no alcanzó a confirmar la respuesta, el backend no duplica la fila. La app envía primero los usuarios y después las marcas y solicitudes. `PUT /api/sync/faena` guarda la faena local y responde con la versión aceptada. La base del backend es SQLite y se puede borrar sin afectar los datos del teléfono.
+Los lotes de usuarios, marcas, intentos y solicitudes son idempotentes por identificador. Si WorkManager reenvía un lote porque no alcanzó a confirmar la respuesta, el backend no duplica la fila. La app envía primero los usuarios y después las marcas, los intentos y las solicitudes. `PUT /api/sync/faena` guarda la faena local y responde con la versión aceptada. La base del backend es SQLite y se puede borrar sin afectar los datos del teléfono.
 
-Swagger está disponible en `http://localhost:8080/swagger-ui/index.html` y el contrato JSON en `http://localhost:8080/v3/api-docs`. Desde Swagger se pueden probar las rutas sin Authorize, porque el backend no pide token. En Render, las listas se abren directamente en `https://smartvolt-api-joaquin.onrender.com/api/usuarios`, `/api/asistencias` y `/api/solicitudes`. La decisión tiene un costo: en un entorno real habría que agregar una clave de sincronización, mTLS o alguna firma. Para la demo académica se acepta esa simplificación y se dice en voz alta.
+Swagger está disponible en `http://localhost:8080/swagger-ui/index.html` y el contrato JSON en `http://localhost:8080/v3/api-docs`. Desde Swagger se pueden probar las rutas sin Authorize, porque el backend no pide token. En Render, las listas se abren directamente en `https://smartvolt-api-joaquin.onrender.com/api/usuarios`, `/api/asistencias`, `/api/solicitudes` y `/api/intentos`. La decisión tiene un costo: en un entorno real habría que agregar una clave de sincronización, mTLS o alguna firma. Para la demo académica se acepta esa simplificación y se dice en voz alta.
 
 Lo que sí conserva la app es el control local: PBKDF2 con sal para las claves, cuentas activas o desactivadas, roles ADMIN, SUPERVISOR, CAPATAZ y OBRERO, y sesión persistida en SharedPreferences. Lo que no hay es autenticación del backend ni validación del trabajador en el servidor. El servidor confía en el lote que envía el teléfono."
 
@@ -197,15 +197,15 @@ Lo que sí conserva la app es el control local: PBKDF2 con sal para las claves, 
 
 El reporte se puede exportar en CSV y en PDF. El CSV usa punto y coma, coma decimal, BOM para Excel y una fila de totales. El PDF es A4, con encabezado, resumen, tabla por trabajador y por día, totales y número de página. La app usa el selector de archivos de Android, así que no pide permisos de almacenamiento.
 
-Sobre las pruebas: quedaron 28. Catorce son de la app y cubren geocerca, reporte y CSV, semilla local, login local, sincronización pendiente y el DTO seguro de usuario. Catorce son del backend y cubren salud, faena, perfiles demo sin claves, sincronización e idempotencia de usuarios, asistencias y solicitudes con nombre y fecha, guardado de faena por PUT, error 400 y faena no encontrada. Todas pasan con `testDebugUnitTest` y `gradlew test`.
+Sobre las pruebas: quedaron 56. Veintiséis son de la app y cubren geocerca, reporte y CSV, semilla local, login local, sesión revalidada contra Room, migración 2 a 3, sincronización pendiente, orden de envío, intentos, permisos Bluetooth, solicitudes ya decididas y el DTO seguro de usuario. Treinta son del backend y cubren salud, faena, perfiles demo sin claves, sincronización e idempotencia de usuarios, marcas, solicitudes e intentos con nombre y fecha, fechas de Chile, actualización de decisiones, guardado de faena por PUT con versión, errores 400, 404 y 409, límites y migración de usuarios. Todas pasan con `testDebugUnitTest` y `gradlew test`.
 
-La cobertura no se volvió a medir después del cambio a offline, así que no voy a dar un porcentaje que no tenga un reporte fresco. La brecha frente al 80 % del EFT sigue siendo una limitación. Lo que sí está probado son las reglas de geocerca, el cálculo del reporte y los endpoints de sincronización. GPS, Bluetooth y la interfaz se prueban a mano en el teléfono."
+No hay un reporte de cobertura fresco de esta versión, así que no voy a dar un porcentaje. Lo que sí está probado son las reglas de geocerca, el cálculo del reporte, la migración, la sesión, los intentos y los endpoints de sincronización. GPS, Bluetooth y la interfaz se prueban a mano en el teléfono."
 
 ### 4.7 Limitaciones y cierre, Joaquín, 13:00 a 15:00
 
 "Para cerrar, lo que funciona hoy: app sin backend, login local con tres cuentas, cuatro roles, administración local de usuarios, faena, asistencia con GPS, geocerca y baliza, detección de ubicación simulada, notificaciones, horas extra, historial, panel, reporte, CSV, PDF, clima y sincronización opcional con WorkManager.
 
-Lo que falta o está limitado: el backend de sincronización no tiene autenticación, por decisión de alcance; la app confía en la hora, la ubicación y la baliza que reporta el teléfono; la recuperación de clave es local y no envía correo; Room usa migración destructiva en esta versión, así que al cambiar de esquema se pierden datos locales anteriores; no se probó en un teléfono físico en esta pasada; Docker no se pudo levantar porque no estaba instalado; el despliegue en Render queda para **Manual Deploy** del usuario; y la sincronización necesita que el teléfono alcance la URL del backend. Lo importante es que las claves nunca salen del teléfono: el backend solo recibe perfiles saneados.
+Lo que falta o está limitado: el backend de sincronización no tiene autenticación, por decisión de alcance; la app confía en la hora, la ubicación y la baliza que reporta el teléfono; la recuperación de clave es local y no envía correo; La migración 2 a 3 conserva los datos locales; una base anterior a la versión 2 se recrea y vuelve a cargar la semilla; no se probó en un teléfono físico en esta pasada; Docker no se pudo levantar porque no estaba instalado; el despliegue en Render queda para Manual Deploy del usuario; y la sincronización necesita que el teléfono alcance la URL del backend. Lo importante es que las claves nunca salen del teléfono: el backend solo recibe perfiles saneados.
 
 Lo que aprendimos: separar la app del backend, tratar Room como fuente principal y no como caché, usar WorkManager para no perder marcas cuando no hay red, tratar la geocerca como una regla y no como un aviso, y documentar lo que no está terminado. Svolt no es un producto comercial; es una demo académica que resuelve el flujo principal y deja claro qué haría falta para producción.
 
@@ -276,7 +276,7 @@ Si no hay baliza, el botón queda bloqueado. En ese caso, mostrar la marca pendi
 
 ### 6.1 Levantar el backend
 
-1. Abrir una terminal en `C:\Users\juako\Desktop\SmartVolt-Render\entrega`.
+1. Abrir una terminal en `C:\Users\juako\Desktop\Svolt\Codigo\entrega`.
 2. Ejecutar:
 
 ```bat
@@ -317,10 +317,10 @@ Tocar Probar. Debe aparecer `Conexión OK`. Tocar Guardar.
 ### 6.3 Mostrar Swagger
 
 1. Abrir `http://localhost:8080/swagger-ui/index.html`.
-2. Mostrar las nueve rutas, incluidas `/api/usuarios`, `/api/asistencias` y `/api/solicitudes`.
+2. Mostrar las once rutas, incluidas `/api/usuarios`, `/api/asistencias`, `/api/solicitudes` y `/api/intentos`.
 3. Explicar que no hay Authorize porque el backend no pide token.
 4. Ejecutar `GET /api/health` desde Swagger.
-5. Ejecutar `GET /api/usuarios` y mostrar los tres perfiles demo sin claves.
+5. Ejecutar `GET /api/usuarios` y mostrar los tres perfiles demo sin claves. Si el teléfono ya sincronizó, mostrar el cuarto o quinto perfil creado en la app. Ejecutar también `GET /api/intentos`.
 6. Ejecutar `GET /api/faenas/FAENA-DEMO-01`.
 
 ### 6.4 Pasar una marca a sincronizada
@@ -329,7 +329,7 @@ Tocar Probar. Debe aparecer `Conexión OK`. Tocar Guardar.
 2. Abrir Inicio y mostrar el contador de pendientes.
 3. Tocar `Sincronizar ahora`.
 4. Esperar el mensaje de sincronización.
-5. Mostrar que la marca pasó de `PENDIENTE` a `SINCRONIZADA`.
+5. Mostrar que la marca pasó de `PENDIENTE` a `SINCRONIZADA` y que `/api/intentos` muestra los intentos fallidos con su motivo.
 6. Si se quiere demostrar idempotencia, enviar el mismo lote otra vez desde Swagger y mostrar que no se duplica.
 
 Si la marca no pasa a sincronizada, revisar la URL, el health desde el navegador del teléfono y el firewall. No seguir intentando en vivo más de un minuto.
@@ -459,7 +459,7 @@ La app sigue funcionando. La marca se guarda en Room con estado `PENDIENTE` y el
 
 #### ¿Cómo se sincroniza exactamente?
 
-WorkManager lee las marcas pendientes en lotes de 50 y las envía a `POST /api/sync/marcas`. Antes envía los usuarios saneados a `POST /api/sync/usuarios`; ese lote no lleva claves. Si el backend responde bien, esas marcas pasan a `SINCRONIZADA`. Las solicitudes siguen el mismo camino con `POST /api/sync/solicitudes`, y la faena se envía con `PUT /api/sync/faena`. Si falla un lote, se corta el envío, las marcas siguen pendientes y WorkManager reintenta con backoff. La idempotencia por identificador evita duplicados cuando se reenvía un lote.
+WorkManager envía primero los usuarios saneados a `POST /api/sync/usuarios`; ese lote no lleva claves. Después lee lotes de 50 de marcas, intentos y solicitudes y los envía a `POST /api/sync/marcas`, `POST /api/sync/intentos` y `POST /api/sync/solicitudes`. Si el backend responde bien, esas filas pasan a `SINCRONIZADA`. La faena se envía con `PUT /api/sync/faena`. Si falla un lote, se corta el envío, las marcas siguen pendientes y WorkManager reintenta con backoff. La idempotencia por identificador evita duplicados cuando se reenvía un lote.
 
 #### ¿Por qué el backend ya no tiene login?
 
@@ -475,7 +475,7 @@ Los usuarios viven en Room. Se siembran tres perfiles y la faena `FAENA-DEMO-01`
 
 #### ¿Cuáles son las limitaciones del modo offline?
 
-No hay resolución de conflictos si dos dispositivos editan la misma faena al mismo tiempo. La sincronización necesita que el teléfono alcance la URL del backend. Room usa migración destructiva en esta versión, así que al cambiar de esquema se pierden datos locales anteriores. La recuperación de clave es local y no envía correo. El backend de sincronización no tiene autenticación. Y no se probó en un teléfono físico en esta pasada.
+No hay resolución de conflictos si dos dispositivos editan la misma faena al mismo tiempo. La sincronización necesita que el teléfono alcance la URL del backend. La migración 2 a 3 conserva los datos locales; una base anterior a la versión 2 se recrea y vuelve a cargar la semilla. La recuperación de clave es local y no envía correo. El backend de sincronización no tiene autenticación. Y no se probó en un teléfono físico en esta pasada.
 
 ### 8.2 Sobre la app y la operación
 
@@ -519,15 +519,15 @@ Se calcula desde Room. Suma la asistencia y las horas extra aprobadas, muestra l
 
 #### ¿Qué pruebas tienen?
 
-Catorce de app: geocerca, reporte y CSV, semilla local, login local, sincronización pendiente y DTO seguro de usuario. Catorce de backend: salud, faena, perfiles demo sin claves, sincronización e idempotencia de usuarios, asistencias y solicitudes con nombre y fecha, guardado de faena por PUT, error 400 y faena no encontrada. Total: 28. Todas pasan con `testDebugUnitTest` y `gradlew test`.
+Veintiséis de app: geocerca, reporte y CSV, semilla local, login local, sesión revalidada contra Room, migración 2 a 3, sincronización pendiente, orden de envío, intentos, permisos Bluetooth, solicitudes ya decididas y DTO seguro de usuario. Treinta de backend: salud, faena, perfiles demo sin claves, sincronización e idempotencia de usuarios, marcas, solicitudes e intentos con nombre y fecha, fechas de Chile, actualización de decisiones, guardado de faena por PUT con versión, errores 400, 404 y 409, límites y migración de usuarios. Total: 56. Todas pasan con `testDebugUnitTest` y `gradlew test`.
 
-#### ¿Por qué la cobertura no llega al 80 %?
+#### ¿Por qué no hay una medición de cobertura?
 
-Porque el conjunto se redujo por tiempo y la cobertura no se volvió a medir después del cambio a offline. No voy a afirmar un porcentaje sin un reporte fresco. La brecha está documentada como limitación frente al EFT.
+Porque esta versión no tiene un reporte de cobertura fresco y no voy a afirmar un porcentaje sin ese respaldo. La falta de medición queda documentada como limitación. Las 56 pruebas cubren las reglas y la API; falta sumar pruebas instrumentadas de GPS, Bluetooth y UI.
 
 #### ¿Cómo se despliega?
 
-El backend se puede ejecutar con `run-backend.bat` o con Docker. La app se compila en release con la URL del servidor. Para la demo se usa el backend local porque es el que se puede controlar. El despliegue en Render queda para **Manual Deploy** del usuario. Docker no se probó en este entorno porque no estaba instalado.
+El backend se puede ejecutar con `run-backend.bat` o con Docker. La app se compila en release con la URL del servidor. Para la demo se usa el backend local porque es el que se puede controlar. El despliegue en Render queda para Manual Deploy del usuario. Docker no se probó en este entorno porque no estaba instalado.
 
 #### ¿Se probó en un teléfono físico?
 
@@ -539,7 +539,7 @@ Joaquín: backend de sincronización, Swagger, seguridad, despliegue y cierre. J
 
 #### ¿Qué mejorarían primero?
 
-Primero, probar en un teléfono físico y volver a medir la cobertura. Después, agregar autenticación o una clave de sincronización al backend, resolver conflictos entre dispositivos, reemplazar la migración destructiva de Room y agregar correo real para la recuperación de clave. También separar las credenciales de demostración del repositorio.
+Primero, probar en un teléfono físico y volver a medir la cobertura. Después, agregar autenticación o una clave de sincronización al backend, resolver conflictos entre dispositivos, reemplazar el fallback destructivo de Room para bases anteriores a la versión 2 y agregar correo real para la recuperación de clave. También separar las credenciales de demostración del repositorio.
 
 ## 9. Frases que conviene evitar
 
@@ -549,7 +549,7 @@ Primero, probar en un teléfono físico y volver a medir la cobertura. Después,
 - "El backend guarda las claves". No es cierto: solo guarda perfiles saneados; las claves y sus hashes se quedan en el teléfono.
 - "El backend tiene tokens". No es cierto: no hay login remoto ni token.
 - "Docker está probado". No es cierto: los archivos existen, pero el contenedor no se levantó en este entorno.
-- "La cobertura es 80 %". No es cierto y no hay una medición fresca.
+- "La cobertura es un porcentaje alto". No hay una medición fresca de esta versión.
 - "Funciona en cualquier teléfono". No se probó en un teléfono físico en esta pasada.
 - "La sincronización es instantánea". No es cierto: depende de la red, del backend y del ciclo de WorkManager.
 - "La marca se pierde si no hay red". Es lo contrario: queda pendiente en Room.
@@ -567,8 +567,9 @@ Primero, probar en un teléfono físico y volver a medir la cobertura. Después,
 - [ ] Historial y reporte abiertos.
 - [ ] Backend opcional probado con `run-backend.bat`.
 - [ ] `GET /api/health` responde `ok`.
-- [ ] Swagger abierto y nueve rutas visibles.
-- [ ] `GET /api/usuarios` muestra los tres perfiles demo sin claves.
+- [ ] Swagger abierto y once rutas visibles.
+- [ ] `GET /api/usuarios` muestra los tres perfiles demo sin claves y, tras sincronizar, cuatro o cinco.
+- [ ] `GET /api/intentos` muestra nombre, fecha, motivo y estado.
 - [ ] `adb reverse` o IP del PC configurada en Servidor.
 - [ ] Marca pasada a `SINCRONIZADA`.
 - [ ] Capturas de respaldo en el PDF.

@@ -2,8 +2,8 @@
 
 Svolt tiene dos formas de uso:
 
-1. Solo la app. Funciona sin backend, con las cuentas y la faena guardadas en el teléfono.
-2. La app con backend. El backend es opcional y sirve para sincronizar marcas, solicitudes y la faena.
+1. Solo la app. Funciona sin backend, con las cuentas, la faena y los datos guardados en el teléfono.
+2. La app con backend. El backend es opcional y sirve para sincronizar usuarios, marcas, intentos, solicitudes y la faena.
 
 ## 1. Lo más rápido: solo la app
 
@@ -21,7 +21,7 @@ No necesitas backend, Wi-Fi ni configurar una URL para entrar.
 
 La app ya trae la faena FAENA-DEMO-01, los tres perfiles y el resto de las pantallas. No trae marcas de ejemplo.
 
-Las marcas se guardan en Room dentro del teléfono y quedan con estado pendiente. Si después configuras el backend, WorkManager las envía cuando hay red.
+Las marcas se guardan en Room dentro del teléfono y quedan con estado pendiente. Si después configuras el backend, WorkManager las envía cuando hay red. Si la sincronización falla, la marca, el intento o la solicitud siguen en el teléfono.
 
 ## 2. Backend opcional de sincronización
 
@@ -36,7 +36,7 @@ Requisitos:
 En Windows:
 
 ```bat
-cd SmartVolt-Asistencia\entrega
+cd entrega
 run-backend.bat
 ```
 
@@ -64,17 +64,25 @@ Las listas para revisar desde el navegador son:
 http://localhost:8080/api/usuarios
 http://localhost:8080/api/asistencias
 http://localhost:8080/api/solicitudes
+http://localhost:8080/api/intentos
 ```
 
-`/api/usuarios` muestra los tres perfiles demo sin claves. Las marcas y solicitudes incluyen
-el nombre del trabajador y la fecha legible.
+`/api/usuarios` muestra los tres perfiles demo sin claves. Cuando el teléfono sincroniza, la lista pasa a cuatro o cinco perfiles, incluido el usuario creado desde la app. Las marcas, las solicitudes y los intentos incluyen el nombre del trabajador y la fecha legible en hora de Chile.
+
+Un usuario creado en el teléfono no aparece en el servidor hasta que WorkManager sincroniza. Si el backend se reinicia antes de esa sincronización, vuelven a aparecer solo los tres perfiles demo.
+
+Si en los registros del servidor aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render o de Docker, no la app.
 
 ### Conectar el teléfono por USB
 
-Si tienes el teléfono conectado con depuración USB, no necesitas Wi-Fi:
+El APK release solo acepta HTTPS. Para usar el backend local por HTTP necesitas un APK debug.
+
+Con el teléfono conectado y la depuración USB activa:
 
 ```powershell
 adb reverse tcp:8080 tcp:8080
+gradlew.bat assembleDebug -PsmartvoltApiUrl=http://127.0.0.1:8080/
+adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
 En la app abre `Servidor` y escribe:
@@ -88,9 +96,15 @@ Toca `Probar`, espera `Conexión OK`, toca `Guardar` y vuelve a la app. El login
 ### Conectar el teléfono por Wi-Fi
 
 1. En el PC ejecuta `ipconfig` y anota la IPv4 de Wi-Fi o Ethernet.
-2. En el teléfono abre Chrome y prueba `http://IP_DEL_PC:8080/api/health`.
-3. Si responde, en la app abre `Servidor` y escribe `http://IP_DEL_PC:8080/`.
-4. Toca `Probar`, `Guardar` y usa la app.
+2. Compila el APK debug con esa IP:
+
+```powershell
+gradlew.bat assembleDebug -PsmartvoltApiUrl=http://192.168.1.36:8080/
+```
+
+3. Instala el APK debug y abre `Servidor`.
+4. Escribe `http://192.168.1.36:8080/`.
+5. Toca `Probar`, `Guardar` y usa la app.
 
 Si el navegador del teléfono no carga, permite el puerto 8080 en el firewall de Windows:
 
@@ -100,12 +114,14 @@ New-NetFirewallRule -DisplayName "SmartVolt API 8080" -Direction Inbound -Protoc
 
 El teléfono y el PC deben estar en la misma red. Si la red del lugar bloquea la comunicación entre dispositivos, usa el cable USB con `adb reverse`.
 
+El release no acepta `http://IP_DEL_PC:8080/`. Si intentas guardar esa URL en el release, la app la rechaza porque el manifiesto release tiene `usesCleartextTraffic=false`.
+
 ## 3. Backend con Docker
 
 Si el PC tiene Docker Desktop:
 
 ```powershell
-cd SmartVolt-Asistencia
+cd Svolt\Codigo
 docker compose up --build -d
 ```
 
@@ -160,6 +176,7 @@ El proyecto incluye el keystore y `keystore.properties`, así que la firma funci
 - Administrador: administra usuarios locales, faena, horas extra y registro del mes.
 - Capataz: revisa su cuadrilla, las marcas y las solicitudes.
 - Obrero: registra entrada y salida, consulta su historial y pide horas extra.
+- Supervisor: revisa usuarios y reporte en modo lectura.
 
 El supervisor existe como rol y se puede crear desde la administración local.
 
@@ -170,31 +187,54 @@ En el teléfono:
 - `usuarios`: los tres perfiles y los usuarios que cree el administrador.
 - `faenas`: la faena configurada.
 - `asistencias`: las marcas, primero con estado `PENDIENTE`.
-- `solicitudes_horas_extra`: las solicitudes de horas extra.
+- `intentos_asistencia`: los intentos fallidos por geocerca, GPS, baliza, permisos, duplicado o error de guardado.
+- `solicitudes`: las solicitudes de horas extra.
 
-La base local de Room se crea al abrir la app.
+La base local de Room se crea al abrir la app. La migración 2 a 3 conserva los datos y solo agrega la tabla de intentos. Una base anterior a la versión 2 se recrea y vuelve a cargar la semilla.
 
 En el backend:
 
-- SQLite con `faenas`, `usuarios`, `asistencias` y `solicitudes_horas_extra`.
+- SQLite con `faenas`, `usuarios`, `asistencias`, `intentos_asistencia` y `solicitudes_horas_extra`.
 - La tabla `usuarios` guarda solo perfiles saneados: id, nombre, correo, rol, faena,
   capataz, activo y creadoMillis. No tiene columnas de clave, hash ni PIN.
 - No hay login remoto ni token. La app sigue autenticando contra Room.
 - La base local del backend se puede borrar sin afectar los datos del teléfono.
 - Al arrancar se siembran los tres perfiles demo para que `/api/usuarios` no aparezca vacío.
 
-Las marcas pendientes se envían con WorkManager cuando hay red y el backend está configurado.
-Al abrir la app se programa una sincronización inicial; el worker envía primero los usuarios
-saneados y después las marcas y solicitudes. Si no hay red o backend, la app sigue funcionando
-con Room y las claves nunca salen del teléfono.
+Las marcas, los intentos y las solicitudes pendientes se envían con WorkManager cuando hay red y el backend está configurado. Al abrir la app se programa una sincronización inicial. El worker envía primero los usuarios saneados, después las marcas, los intentos y las solicitudes, y al final la faena. Si no hay red o backend, la app sigue funcionando con Room y las claves nunca salen del teléfono.
 
-## 7. Problemas frecuentes
+## 7. Pruebas y artefactos
+
+Hay 56 pruebas automatizadas:
+
+- 26 de app.
+- 30 de backend.
+
+```bat
+gradlew.bat testDebugUnitTest
+cd backend
+gradlew.bat test
+```
+
+Artefactos finales:
+
+| Archivo | Uso | Tamaño final |
+|---|---|---|
+| app-release.apk | Aplicación Android firmada, solo HTTPS | 13.841.439 bytes |
+| smartvolt-api.jar | Backend opcional de sincronización | 40.867.705 bytes |
+
+Las copias de `entrega/` pueden variar en pocos bytes si no se reemplazaron después de la última compilación. El APK release está firmado con esquema V2 y certificado `CN=SmartVolt`.
+
+## 8. Problemas frecuentes
 
 La app no inicia sesión:
 revisa que estés usando una de las cuentas locales. El backend no valida el login.
 
 La sincronización queda pendiente:
 revisa la URL en `Servidor`, abre `/api/health` en el navegador del teléfono y confirma que el backend esté corriendo.
+
+El release rechaza una URL HTTP:
+es correcto. El release solo acepta HTTPS. Para el backend local por HTTP compila e instala el APK debug.
 
 `Port 8080 was already in use`:
 cierra el proceso que ocupa el puerto o cambia el puerto al arrancar el jar.
@@ -203,16 +243,23 @@ Docker no está instalado:
 usa `run-backend.bat`. El backend no necesita Docker para funcionar.
 
 El teléfono no ve el PC por Wi-Fi:
-usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
+usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/` con el APK debug.
 
-## 8. Archivos de la entrega
+`/api/usuarios` muestra solo tres perfiles:
+el usuario creado en el teléfono todavía no se sincronizó. Abre la app, usa `Sincronizar ahora` o espera a WorkManager.
+
+`/api/intentos` devuelve 404 en Render:
+la instancia pública todavía no tiene desplegada esta versión. Haz Manual Deploy del backend actual.
+
+## 9. Archivos de la entrega
 
 | Archivo | Uso | Tamaño |
 |---|---|---|
-| Svolt-Asistencia.apk | Aplicación Android firmada | 13.841.443 bytes |
-| smartvolt-api.jar | Backend opcional de sincronización | 40.853.027 bytes |
+| Svolt-Asistencia.apk | Aplicación Android firmada, release solo HTTPS | 13.841.443 bytes en la copia de entrega; 13.841.439 en el build final |
+| smartvolt-api.jar | Backend opcional de sincronización | 40.859.095 bytes en la copia de entrega; 40.867.705 en el build final |
 | run-backend.bat | Arranca el backend con Java | - |
+| keystore.properties | Credenciales de firma de demostración | - |
+| smartvolt-release.jks | Keystore de la entrega | - |
 | README-EJECUCION.md | Este documento | - |
 | README-EXAMEN.md | Resumen para la entrega | - |
-| SmartVolt-Guia-Simple.docx / .pdf | Guía general | - |
 | Svolt-Guion-Exposicion.docx / .pdf | Guion de la presentación | - |
