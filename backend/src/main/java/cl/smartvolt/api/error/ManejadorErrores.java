@@ -8,11 +8,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -75,12 +78,31 @@ public class ManejadorErrores {
     }
 
     /**
+     * Un parametro de la URL no tiene el tipo esperado (por ejemplo limit=abc):
+     * 400 en vez de 500.
+     */
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class})
+    public ResponseEntity<Map<String, String>> parametroInvalido(Exception ex) {
+        return respuesta(HttpStatus.BAD_REQUEST, "Un parametro de la peticion no es valido");
+    }
+
+    /**
      * Se mando un Content-Type que la API no acepta: 415.
      */
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<Map<String, String>> contenidoNoSoportado(
             HttpMediaTypeNotSupportedException ex) {
         return respuesta(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de contenido no soportado");
+    }
+
+    /**
+     * El cliente pide un formato de respuesta que la API no produce: 406.
+     */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<Map<String, String>> respuestaNoSoportada(
+            HttpMediaTypeNotAcceptableException ex) {
+        return respuesta(HttpStatus.NOT_ACCEPTABLE, "Tipo de respuesta no soportado");
     }
 
     /**

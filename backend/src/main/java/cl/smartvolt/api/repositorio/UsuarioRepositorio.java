@@ -39,11 +39,20 @@ public class UsuarioRepositorio {
      * nombre y finalmente por id. Es el orden que se ve en /api/usuarios.
      */
     public List<Usuario> listar() {
+        return listar(500);
+    }
+
+    /**
+     * Igual que listar(), pero con un tope para no devolver una lista sin
+     * limite cuando la base crece.
+     */
+    public List<Usuario> listar(int limite) {
         return jdbc.query("""
                 SELECT id, nombre, correo, rol, faenaId, capatazId, activo, creadoMillis
                 FROM usuarios
                 ORDER BY rol, nombre, id
-                """, MAPEADOR);
+                LIMIT ?
+                """, MAPEADOR, limite);
     }
 
     /**

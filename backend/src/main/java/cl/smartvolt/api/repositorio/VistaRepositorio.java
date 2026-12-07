@@ -11,6 +11,7 @@ import cl.smartvolt.api.dto.AsistenciaVista;
 import cl.smartvolt.api.dto.FechasApi;
 import cl.smartvolt.api.dto.IntentoVista;
 import cl.smartvolt.api.dto.SolicitudVista;
+import cl.smartvolt.api.error.DatosInvalidos;
 
 /**
  * Consultas de solo lectura para las vistas JSON publicas.
@@ -21,6 +22,9 @@ import cl.smartvolt.api.dto.SolicitudVista;
  */
 @Repository
 public class VistaRepositorio {
+
+    private static final int LIMITE_POR_DEFECTO = 500;
+    private static final int LIMITE_MAXIMO = 1000;
 
     private static final RowMapper<AsistenciaVista> MAPEADOR_ASISTENCIA = (rs, fila) -> {
         long millis = rs.getLong("timestampMillis");
@@ -72,7 +76,7 @@ public class VistaRepositorio {
                 rs.getString("workerNombre"),
                 rs.getString("siteId"),
                 fecha,
-                FechasApi.legible(fecha),
+                FechasApi.fechaCalendario(fecha),
                 inicio,
                 FechasApi.legible(inicio),
                 fin,
@@ -95,6 +99,10 @@ public class VistaRepositorio {
     }
 
     public List<AsistenciaVista> listarAsistencias(String siteId, String workerId) {
+        return listarAsistencias(siteId, workerId, null);
+    }
+
+    public List<AsistenciaVista> listarAsistencias(String siteId, String workerId, Integer limite) {
         StringBuilder sql = new StringBuilder("""
                 SELECT a.id, a.workerId,
                        COALESCE(u.nombre, a.workerId) AS workerNombre,
@@ -108,22 +116,28 @@ public class VistaRepositorio {
 
         if (siteId != null && !siteId.isBlank()) {
             condiciones.add("a.siteId = ?");
-            parametros.add(siteId);
+            parametros.add(siteId.trim());
         }
         if (workerId != null && !workerId.isBlank()) {
             condiciones.add("a.workerId = ?");
-            parametros.add(workerId);
+            parametros.add(workerId.trim());
         }
         if (!condiciones.isEmpty()) {
             sql.append(" WHERE ").append(String.join(" AND ", condiciones));
         }
-        // Primero la marca mas reciente para que el navegador muestre lo ultimo.
-        sql.append(" ORDER BY a.timestampMillis DESC");
+        // Primero la marca mas reciente; el id desempata para un orden estable.
+        sql.append(" ORDER BY a.timestampMillis DESC, a.id DESC");
+        sql.append(" LIMIT ?");
+        parametros.add(limite(limite));
 
         return jdbc.query(sql.toString(), MAPEADOR_ASISTENCIA, parametros.toArray());
     }
 
     public List<IntentoVista> listarIntentos(String siteId, String workerId) {
+        return listarIntentos(siteId, workerId, null);
+    }
+
+    public List<IntentoVista> listarIntentos(String siteId, String workerId, Integer limite) {
         StringBuilder sql = new StringBuilder("""
                 SELECT i.id, i.workerId,
                        COALESCE(u.nombre, i.workerId) AS workerNombre,
@@ -137,26 +151,33 @@ public class VistaRepositorio {
 
         if (siteId != null && !siteId.isBlank()) {
             condiciones.add("i.siteId = ?");
-            parametros.add(siteId);
+            parametros.add(siteId.trim());
         }
         if (workerId != null && !workerId.isBlank()) {
             condiciones.add("i.workerId = ?");
-            parametros.add(workerId);
+            parametros.add(workerId.trim());
         }
         if (!condiciones.isEmpty()) {
             sql.append(" WHERE ").append(String.join(" AND ", condiciones));
         }
-        sql.append(" ORDER BY i.timestampMillis DESC");
+        sql.append(" ORDER BY i.timestampMillis DESC, i.id DESC");
+        sql.append(" LIMIT ?");
+        parametros.add(limite(limite));
 
         return jdbc.query(sql.toString(), MAPEADOR_INTENTO, parametros.toArray());
     }
 
-    public List<SolicitudVista> listarSolicitudes(String siteId, String workerId) {        StringBuilder sql = new StringBuilder("""
+    public List<SolicitudVista> listarSolicitudes(String siteId, String workerId) {
+        return listarSolicitudes(siteId, workerId, null);
+    }
+
+    public List<SolicitudVista> listarSolicitudes(String siteId, String workerId, Integer limite) {
+        StringBuilder sql = new StringBuilder("""
                 SELECT s.approvalId, s.workerId,
                        COALESCE(t.nombre, s.workerId) AS workerNombre,
                        s.siteId, s.dateMillis, s.authorizedStartMillis,
                        s.authorizedEndMillis, s.approverRole, s.approverId,
-                       COALESCE(ap.nombre, s.approverId) AS approverNombre,
+                       COALESCE(ap.nombre, NULLIF(s.approverId, '')) AS approverNombre,
                        s.status, s.reason, s.decisionNote, s.createdAtMillis
                 FROM solicitudes_horas_extra s
                 LEFT JOIN usuarios t ON t.id = s.workerId
@@ -167,17 +188,30 @@ public class VistaRepositorio {
 
         if (siteId != null && !siteId.isBlank()) {
             condiciones.add("s.siteId = ?");
-            parametros.add(siteId);
+            parametros.add(siteId.trim());
         }
         if (workerId != null && !workerId.isBlank()) {
             condiciones.add("s.workerId = ?");
-            parametros.add(workerId);
+            parametros.add(workerId.trim());
         }
         if (!condiciones.isEmpty()) {
             sql.append(" WHERE ").append(String.join(" AND ", condiciones));
         }
-        sql.append(" ORDER BY s.createdAtMillis DESC");
+        sql.append(" ORDER BY s.createdAtMillis DESC, s.approvalId DESC");
+        sql.append(" LIMIT ?");
+        parametros.add(limite(limite));
 
         return jdbc.query(sql.toString(), MAPEADOR_SOLICITUD, parametros.toArray());
+    }
+
+    private int limite(Integer limite) {
+        if (limite == null) {
+            return LIMITE_POR_DEFECTO;
+        }
+        if (limite < 1 || limite > LIMITE_MAXIMO) {
+            throw new DatosInvalidos(
+                    "El limite debe estar entre 1 y " + LIMITE_MAXIMO);
+        }
+        return limite;
     }
 }

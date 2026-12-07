@@ -1,9 +1,12 @@
 package cl.smartvolt.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 /**
- * Cuerpo de PUT /api/faenas/{siteId}. Usa envoltorios para distinguir un campo
+ * Cuerpo de PUT /api/sync/faena. Usa envoltorios para distinguir un campo
  * faltante de un valor 0 o false.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record FaenaSolicitud(
         String siteId,
         String name,

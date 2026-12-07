@@ -1,6 +1,8 @@
 package cl.smartvolt.api.config;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,8 +20,9 @@ import cl.smartvolt.api.repositorio.FaenaRepositorio;
 import cl.smartvolt.api.repositorio.UsuarioRepositorio;
 
 /**
- * Crea las tablas al arrancar, siembra la faena por defecto y deja tres
- * perfiles seguros de demostracion visibles en /api/usuarios.
+ * Crea las tablas al arrancar, migra una tabla usuarios antigua, siembra la
+ * faena por defecto y deja tres perfiles seguros de demostracion visibles en
+ * /api/usuarios.
  *
  * El backend no recibe ni guarda claves: la tabla usuarios solo tiene campos
  * publicos del perfil y la app sigue siendo la fuente de verdad.
@@ -28,6 +31,10 @@ import cl.smartvolt.api.repositorio.UsuarioRepositorio;
 public class InicializadorBaseDatos implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(InicializadorBaseDatos.class);
+    private static final Set<String> COLUMNAS_SENSIBLES =
+            Set.of("clavehash", "clave", "clave_hash", "pin", "password", "contrasena");
+    private static final Set<String> COLUMNAS_USUARIOS = Set.of(
+            "id", "nombre", "correo", "rol", "faenaid", "capatazid", "activo", "creadomillis");
 
     private final JdbcTemplate jdbc;
     private final FaenaRepositorio faenas;
@@ -50,13 +57,14 @@ public class InicializadorBaseDatos implements ApplicationRunner {
 
     /**
      * Punto de entrada al arrancar Spring: crea las tablas, migra una tabla
-     * usuarios antigua (sin dejar hashes), siembra los perfiles demo y
-     * despues la faena por defecto.
+     * usuarios antigua (sin dejar hashes), crea los indices, siembra los
+     * perfiles demo y despues la faena por defecto.
      */
     @Override
     public void run(ApplicationArguments args) {
         crearTablas();
         migrarUsuariosAntiguos();
+        crearIndicesUsuarios();
         sembrarUsuariosDemo();
         sembrarFaenaPorDefecto();
     }
@@ -133,7 +141,9 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         // PIN ni hash: esos datos nunca salen del telefono.
         crearTablaUsuarios();
 
-        // Indices para los filtros y el orden que usan asistencias y solicitudes.
+        // Indices de las tablas que no se migran. Los de usuarios se crean
+        // despues de la migracion, porque una tabla antigua podria no tener
+        // todas las columnas nuevas.
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_workerId ON asistencias(workerId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_siteId ON asistencias(siteId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_timestampMillis ON asistencias(timestampMillis)");
@@ -143,8 +153,6 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_workerId ON solicitudes_horas_extra(workerId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_siteId ON solicitudes_horas_extra(siteId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_createdAtMillis ON solicitudes_horas_extra(createdAtMillis)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_faena ON usuarios(faenaId)");
     }
 
     /**
@@ -171,14 +179,30 @@ public class InicializadorBaseDatos implements ApplicationRunner {
      * usuarios con claveHash NOT NULL. Eso rompe el nuevo INSERT y ademas
      * dejaria hashes en el backend. La migracion copia solo los campos
      * visibles, elimina la tabla antigua y no conserva claves.
+     *
+     * Se leen las columnas reales con PRAGMA para tolerar versiones antiguas
+     * que no tenian capatazId o creadoMillis.
      */
     private void migrarUsuariosAntiguos() {
-        List<String> columnas = jdbc.query(
-                "PRAGMA table_info(usuarios)",
-                (rs, numero) -> rs.getString("name"));
-        if (!columnas.contains("claveHash") && !columnas.contains("clave")) {
+        List<String> columnas = columnasDe("usuarios");
+        boolean tieneColumnasSensibles = columnas.stream().anyMatch(COLUMNAS_SENSIBLES::contains);
+        boolean esquemaCompleto = columnas.containsAll(COLUMNAS_USUARIOS);
+        if (esquemaCompleto && !tieneColumnasSensibles) {
             return;
         }
+        if (!columnas.contains("id")) {
+            throw new IllegalStateException(
+                    "La tabla usuarios antigua no tiene columna id; no se puede migrar");
+        }
+
+        String nombre = expresion(columnas, "nombre", "''");
+        String correo = expresion(columnas, "correo", "''");
+        String rol = expresion(columnas, "rol", "'OBRERO'");
+        String faena = expresion(columnas, "faenaid", "?");
+        String capataz = expresion(columnas, "capatazid", "NULL");
+        String activo = expresion(columnas, "activo", "1");
+        String creado = expresion(columnas, "creadomillis",
+                "CAST(strftime('%s','now') AS INTEGER) * 1000");
 
         transacciones.executeWithoutResult(estado -> {
             jdbc.execute("DROP TABLE IF EXISTS usuarios_legacy");
@@ -187,14 +211,38 @@ public class InicializadorBaseDatos implements ApplicationRunner {
             jdbc.update("""
                     INSERT OR IGNORE INTO usuarios
                         (id, nombre, correo, rol, faenaId, capatazId, activo, creadoMillis)
-                    SELECT id, nombre, correo, rol, faenaId, capatazId, activo, creadoMillis
+                    SELECT id, %s, %s, %s, %s, %s, %s, %s
                     FROM usuarios_legacy
-                    """);
+                    """.formatted(nombre, correo, rol, faena, capataz, activo, creado),
+                    faenaPorDefecto);
             jdbc.execute("DROP TABLE usuarios_legacy");
-            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol)");
-            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_faena ON usuarios(faenaId)");
         });
         log.info("Tabla usuarios antigua migrada sin conservar claves ni hashes");
+    }
+
+    /**
+     * Indices de usuarios, despues de asegurar que la tabla tiene las columnas
+     * nuevas.
+     */
+    private void crearIndicesUsuarios() {
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_faena ON usuarios(faenaId)");
+    }
+
+    private List<String> columnasDe(String tabla) {
+        return jdbc.query(
+                "PRAGMA table_info(" + tabla + ")",
+                (rs, numero) -> rs.getString("name").toLowerCase(Locale.ROOT));
+    }
+
+    private String expresion(List<String> columnas, String columna, String respaldo) {
+        if (!columnas.contains(columna)) {
+            return respaldo;
+        }
+        if ("NULL".equals(respaldo)) {
+            return columna;
+        }
+        return "COALESCE(" + columna + ", " + respaldo + ")";
     }
 
     /**

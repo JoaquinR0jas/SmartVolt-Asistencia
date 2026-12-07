@@ -185,6 +185,69 @@ class ApiTest {
     }
 
     @Test
+    void faenaPutConVersionMenorResponde409YNoPisaLaActual() throws Exception {
+        mockMvc.perform(put("/api/sync/faena")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "siteId": "FAENA-DEMO-01",
+                                  "name": "Faena Version Dos",
+                                  "address": "Ruta 5 km 20",
+                                  "latitude": -33.40,
+                                  "longitude": -70.60,
+                                  "radiusMeters": 450,
+                                  "perimeterVersion": 2,
+                                  "active": true
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/sync/faena")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "siteId": "FAENA-DEMO-01",
+                                  "name": "Faena Vieja",
+                                  "address": "Direccion vieja",
+                                  "latitude": -33.35,
+                                  "longitude": -70.52,
+                                  "radiusMeters": 300,
+                                  "perimeterVersion": 1,
+                                  "active": true
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error")
+                        .value("La version del perimetro no puede ser menor a la actual"));
+
+        mockMvc.perform(get("/api/faenas/" + SITE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Faena Version Dos"))
+                .andExpect(jsonPath("$.radiusMeters").value(450))
+                .andExpect(jsonPath("$.perimeterVersion").value(2));
+    }
+
+    @Test
+    void faenaPutSinVersionResponde400() throws Exception {
+        mockMvc.perform(put("/api/sync/faena")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "siteId": "FAENA-DEMO-01",
+                                  "name": "Sin version",
+                                  "address": "Ruta 5 km 20",
+                                  "latitude": -33.40,
+                                  "longitude": -70.60,
+                                  "radiusMeters": 450,
+                                  "active": true
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("La version del perimetro debe ser mayor que cero"));
+    }
+
+    @Test
     void loteDeMarcasInvalidoResponde400() throws Exception {
         mockMvc.perform(post("/api/sync/marcas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -220,6 +283,7 @@ class ApiTest {
                 .andExpect(jsonPath("$[0].faenaId").value(SITE))
                 .andExpect(jsonPath("$[0].activo").value(true))
                 .andExpect(jsonPath("$[0].creadoMillis").isNumber())
+                .andExpect(jsonPath("$[0].fechaCreacion").isNotEmpty())
                 .andExpect(jsonPath("$[0].claveHash").doesNotExist())
                 .andExpect(jsonPath("$[0].clave").doesNotExist())
                 .andExpect(jsonPath("$[0].pin").doesNotExist());
@@ -398,7 +462,7 @@ class ApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("I-VISTA-01"))
                 .andExpect(jsonPath("$[0].workerId").value("TEST-INT"))
-                .andExpect(jsonPath("$[0].workerName").value("Operaria de Intentos"))
+                .andExpect(jsonPath("$[0].workerNombre").value("Operaria de Intentos"))
                 .andExpect(jsonPath("$[0].siteId").value(SITE))
                 .andExpect(jsonPath("$[0].timestampMillis").value(1793617200000L))
                 .andExpect(jsonPath("$[0].fecha").isNotEmpty())
@@ -427,6 +491,251 @@ class ApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error")
                         .value("El motivo del intento es obligatorio"));
+    }
+
+    @Test
+    void solicitudAprobadaSeActualizaAlReenviar() throws Exception {
+        crearUsuarioPrueba("TEST-OP", "Operaria de Prueba");
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteSolicitudesDe("OT-DEC-01", "TEST-OP")))
+                .andExpect(status().isOk());
+
+        // La app reenvia la misma solicitud con la decision del administrador
+        // y su syncState local. El backend debe actualizar, no ignorar.
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "approvalId": "OT-DEC-01",
+                                  "workerId": "TEST-OP",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "dateMillis": 1793847600000,
+                                  "authorizedStartMillis": 1793912400000,
+                                  "authorizedEndMillis": 1793919600000,
+                                  "approverRole": "ADMIN",
+                                  "approverId": "ADM-001",
+                                  "status": "APROBADA",
+                                  "reason": "Apoyo en cierre de turno",
+                                  "decisionNote": "Aprobada por el administrador",
+                                  "createdAtMillis": 1793920200000,
+                                  "syncState": "PENDIENTE"
+                                }]
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT status, approverId, decisionNote "
+                        + "FROM solicitudes_horas_extra WHERE approvalId = 'OT-DEC-01'");
+        Assertions.assertEquals("APROBADA", fila.get("status"));
+        Assertions.assertEquals("ADM-001", fila.get("approverId"));
+        Assertions.assertEquals("Aprobada por el administrador", fila.get("decisionNote"));
+
+        mockMvc.perform(get("/api/solicitudes").param("workerId", "TEST-OP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("APROBADA"))
+                .andExpect(jsonPath("$[0].approverNombre").value("Joaquin Rojas"))
+                .andExpect(jsonPath("$[0].decisionNote")
+                        .value("Aprobada por el administrador"));
+
+        // Un reintento viejo con PENDIENTE no puede revertir una decision.
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteSolicitudesDe("OT-DEC-01", "TEST-OP")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/solicitudes").param("workerId", "TEST-OP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("APROBADA"));
+    }
+
+    @Test
+    void solicitudFechaCalendarioSeMuestraEnUtc() throws Exception {
+        long fecha = java.time.Instant.parse("2026-11-05T00:00:00Z").toEpochMilli();
+        long inicio = fecha + 12L * 60 * 60 * 1000;
+        long fin = inicio + 60L * 60 * 1000;
+
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "approvalId": "OT-UTC-01",
+                                  "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "dateMillis": %d,
+                                  "authorizedStartMillis": %d,
+                                  "authorizedEndMillis": %d,
+                                  "approverRole": "ADMIN",
+                                  "approverId": "",
+                                  "status": "PENDIENTE",
+                                  "reason": "Turno de noche",
+                                  "decisionNote": null,
+                                  "createdAtMillis": %d,
+                                  "syncState": "PENDIENTE"
+                                }]
+                                """.formatted(fecha, inicio, fin, fecha + 86_400_000L)))
+                .andExpect(status().isOk());
+
+        // dateMillis es un dia calendario en UTC; en Chile no debe retroceder
+        // al 4 de noviembre.
+        mockMvc.perform(get("/api/solicitudes").param("workerId", "OBR-001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fecha").value("2026-11-05"))
+                .andExpect(jsonPath("$[0].fechaInicio").isNotEmpty());
+    }
+
+    @Test
+    void lotesVaciosResponden400() throws Exception {
+        for (String ruta : List.of("usuarios", "marcas", "intentos", "solicitudes")) {
+            mockMvc.perform(post("/api/sync/" + ruta)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("[]"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void idsRepetidosEnElMismoLoteResponden400() throws Exception {
+        String marca = """
+                {
+                  "id": "A-REP",
+                  "workerId": "OBR-001",
+                  "siteId": "FAENA-DEMO-01",
+                  "timestampMillis": 1793617200000,
+                  "type": "CHECK_IN",
+                  "syncState": "PENDIENTE"
+                }
+                """;
+        mockMvc.perform(post("/api/sync/marcas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[" + marca + "," + marca + "]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El id de la marca esta repetido en el lote: A-REP"));
+    }
+
+    @Test
+    void coordenadasInvalidasResponden400() throws Exception {
+        mockMvc.perform(post("/api/sync/marcas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "id": "A-GPS-MAL",
+                                  "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "timestampMillis": 1793617200000,
+                                  "type": "CHECK_IN",
+                                  "latitude": 91.0,
+                                  "longitude": -70.52,
+                                  "syncState": "PENDIENTE"
+                                }]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("La latitud de la marca no es valida"));
+
+        mockMvc.perform(post("/api/sync/marcas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "id": "A-GPS-SOLA",
+                                  "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "timestampMillis": 1793617200000,
+                                  "type": "CHECK_IN",
+                                  "latitude": -33.35,
+                                  "syncState": "PENDIENTE"
+                                }]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("La marca debe enviar latitud y longitud juntas"));
+    }
+
+    @Test
+    void tiposEstadosYFechasInvalidosResponden400() throws Exception {
+        mockMvc.perform(post("/api/sync/marcas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "id": "A-TIPO-MAL",
+                                  "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "timestampMillis": 1793617200000,
+                                  "type": "VISITA",
+                                  "syncState": "PENDIENTE"
+                                }]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El tipo de la marca no es valido"));
+
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "approvalId": "OT-ESTADO-MAL",
+                                  "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "dateMillis": 1793847600000,
+                                  "authorizedStartMillis": 1793912400000,
+                                  "authorizedEndMillis": 1793919600000,
+                                  "approverRole": "ADMIN",
+                                  "approverId": "",
+                                  "status": "DUDOSA",
+                                  "reason": "x",
+                                  "createdAtMillis": 1793920200000
+                                }]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El estado de la solicitud no es valido"));
+
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "approvalId": "OT-FECHA-MAL",
+                                  "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01",
+                                  "dateMillis": 1793847600000,
+                                  "authorizedStartMillis": 1793919600000,
+                                  "authorizedEndMillis": 1793912400000,
+                                  "approverRole": "ADMIN",
+                                  "approverId": "",
+                                  "status": "PENDIENTE",
+                                  "reason": "x",
+                                  "createdAtMillis": 1793920200000
+                                }]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("La hora de termino debe ser mayor que la hora de inicio"));
+    }
+
+    @Test
+    void limiteDeLasVistasFuncionaYValidaElParametro() throws Exception {
+        mockMvc.perform(post("/api/sync/marcas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteMarcas("A-LIM-1", "A-LIM-2")))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/asistencias").param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mockMvc.perform(get("/api/usuarios").param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mockMvc.perform(get("/api/asistencias").param("limit", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El limite debe estar entre 1 y 1000"));
+
+        mockMvc.perform(get("/api/asistencias").param("limit", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("Un parametro de la peticion no es valido"));
     }
 
     private void crearUsuarioPrueba(String id, String nombre) throws Exception {
@@ -506,7 +815,8 @@ class ApiTest {
                   "status": "PENDIENTE",
                   "reason": "Apoyo en cierre de turno",
                   "decisionNote": null,
-                  "createdAtMillis": 1793920200000
+                  "createdAtMillis": 1793920200000,
+                  "syncState": "PENDIENTE"
                 }]
                 """.formatted(id, workerId);
     }
@@ -599,7 +909,8 @@ class ApiTest {
                       "status": "PENDIENTE",
                       "reason": "Apoyo en cierre de turno",
                       "decisionNote": null,
-                      "createdAtMillis": 1793920200000
+                      "createdAtMillis": 1793920200000,
+                      "syncState": "PENDIENTE"
                     }
                     """.formatted(ids[i]));
         }

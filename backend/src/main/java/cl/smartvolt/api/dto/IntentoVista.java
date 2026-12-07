@@ -7,7 +7,7 @@ package cl.smartvolt.api.dto;
 public record IntentoVista(
         String id,
         String workerId,
-        String workerName,
+        String workerNombre,
         String siteId,
         long timestampMillis,
         String fecha,
