@@ -35,6 +35,24 @@ data class AsistenciaLocal(
     val syncState: String
 )
 
+// Intento fallido de marca: queda en el teléfono con el motivo del bloqueo
+// (geocerca, GPS, baliza, permisos, duplicado o error de guardado) y nace
+// PENDIENTE hasta que WorkManager confirma el envío al backend.
+@Entity(tableName = "intentos_asistencia")
+data class IntentoAsistenciaLocal(
+    @PrimaryKey val id: String,
+    val workerId: String,
+    val siteId: String,
+    val timestampMillis: Long,
+    val type: String,
+    val reason: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val accuracyMeters: Float?,
+    val beaconId: String?,
+    val syncState: String
+)
+
 // Solicitud de horas extra creada y decidida localmente.
 @Entity(tableName = "solicitudes")
 data class SolicitudLocal(

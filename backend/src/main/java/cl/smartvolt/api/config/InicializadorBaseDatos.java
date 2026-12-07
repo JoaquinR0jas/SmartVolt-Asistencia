@@ -97,6 +97,22 @@ public class InicializadorBaseDatos implements ApplicationRunner {
                 """);
 
         jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS intentos_asistencia (
+                  id TEXT PRIMARY KEY,
+                  workerId TEXT NOT NULL,
+                  siteId TEXT NOT NULL,
+                  timestampMillis INTEGER NOT NULL,
+                  type TEXT NOT NULL,
+                  reason TEXT NOT NULL,
+                  latitude REAL,
+                  longitude REAL,
+                  accuracyMeters REAL,
+                  beaconId TEXT,
+                  syncState TEXT NOT NULL
+                )
+                """);
+
+        jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS solicitudes_horas_extra (
                   approvalId TEXT PRIMARY KEY,
                   workerId TEXT NOT NULL,
@@ -121,6 +137,9 @@ public class InicializadorBaseDatos implements ApplicationRunner {
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_workerId ON asistencias(workerId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_siteId ON asistencias(siteId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_timestampMillis ON asistencias(timestampMillis)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_intentos_workerId ON intentos_asistencia(workerId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_intentos_siteId ON intentos_asistencia(siteId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_intentos_timestampMillis ON intentos_asistencia(timestampMillis)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_workerId ON solicitudes_horas_extra(workerId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_siteId ON solicitudes_horas_extra(siteId)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_createdAtMillis ON solicitudes_horas_extra(createdAtMillis)");

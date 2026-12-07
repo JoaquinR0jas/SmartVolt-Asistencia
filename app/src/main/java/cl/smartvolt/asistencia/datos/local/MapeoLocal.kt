@@ -2,6 +2,7 @@ package cl.smartvolt.asistencia.datos.local
 
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.IntentoAsistencia
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
@@ -62,6 +63,34 @@ fun AsistenciaLocal.aDominio(): Asistencia = Asistencia(
     beaconId = beaconId,
     rssi = rssi,
     mockSignal = mockSignal,
+    syncState = syncState
+)
+
+fun IntentoAsistencia.aLocal(): IntentoAsistenciaLocal = IntentoAsistenciaLocal(
+    id = id,
+    workerId = workerId,
+    siteId = siteId,
+    timestampMillis = timestampMillis,
+    type = type,
+    reason = reason,
+    latitude = latitude,
+    longitude = longitude,
+    accuracyMeters = accuracyMeters,
+    beaconId = beaconId,
+    syncState = syncState
+)
+
+fun IntentoAsistenciaLocal.aDominio(): IntentoAsistencia = IntentoAsistencia(
+    id = id,
+    workerId = workerId,
+    siteId = siteId,
+    timestampMillis = timestampMillis,
+    type = type,
+    reason = reason,
+    latitude = latitude,
+    longitude = longitude,
+    accuracyMeters = accuracyMeters,
+    beaconId = beaconId,
     syncState = syncState
 )
 

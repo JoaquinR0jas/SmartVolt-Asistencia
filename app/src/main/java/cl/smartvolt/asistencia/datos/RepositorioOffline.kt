@@ -7,6 +7,7 @@ import cl.smartvolt.asistencia.datos.local.aLocal
 import cl.smartvolt.asistencia.datos.local.aSaneado
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.IntentoAsistencia
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
@@ -151,6 +152,21 @@ class RepositorioOffline(
         return pendiente
     }
 
+    override suspend fun listarIntentos(
+        siteId: String?,
+        workerId: String?
+    ): List<IntentoAsistencia> =
+        db.intentoAsistenciaDao().listar(siteId, workerId).map { it.aDominio() }
+
+    override suspend fun guardarIntento(intento: IntentoAsistencia): IntentoAsistencia {
+        // Un intento fallido se conserva igual que una marca: nace pendiente y
+        // no bloquea el uso offline. WorkManager lo envía cuando haya red.
+        val pendiente = intento.copy(syncState = IntentoAsistencia.PENDING_SYNC)
+        db.intentoAsistenciaDao().guardar(pendiente.aLocal())
+        encolarSync()
+        return pendiente
+    }
+
     // SOLICITUDES DE HORAS EXTRA
 
     override suspend fun listarSolicitudes(
@@ -291,6 +307,17 @@ class RepositorioOffline(
                 vueltas++
             }
 
+            // Intentos fallidos en lotes de 50, después de usuarios y marcas.
+            vueltas = 0
+            while (vueltas < 20) {
+                val lote = db.intentoAsistenciaDao().listarPendientes(LOTE)
+                if (lote.isEmpty()) break
+                val respuesta = cliente.sincronizarIntentos(lote.map { it.aDominio() })
+                db.intentoAsistenciaDao().marcarSincronizados(lote.map { it.id })
+                enviadas += respuesta.recibidas
+                vueltas++
+            }
+
             vueltas = 0
             while (vueltas < 20) {
                 val lote = db.solicitudDao().listarPendientes(LOTE)
@@ -333,7 +360,9 @@ class RepositorioOffline(
     }
 
     override suspend fun contarPendientes(): Int =
-        db.asistenciaDao().contarPendientes() + db.solicitudDao().contarPendientes()
+        db.asistenciaDao().contarPendientes() +
+            db.intentoAsistenciaDao().contarPendientes() +
+            db.solicitudDao().contarPendientes()
 
     private companion object {
         const val LOTE = 50

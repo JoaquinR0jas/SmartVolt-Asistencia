@@ -499,6 +499,16 @@ fun AsistenciaView(
                     }
                 }
 
+                if (estado.intentosFallidos > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Intentos fallidos registrados: ${estado.intentosFallidos}. " +
+                            "Se guardan en el teléfono y se sincronizan igual que las marcas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 // MENSAJE DE RESULTADO
                 AnimatedVisibility(visible = estado.mensaje != null) {
                     Column {

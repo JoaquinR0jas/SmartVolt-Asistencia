@@ -23,10 +23,10 @@ public class ConfiguracionOpenApi {
                         .version("2.1.0")
                         .description("""
                                 Backend academico SmartVolt de sincronizacion. Entrega la faena, \
-                                recibe los lotes de usuarios saneados, marcas y solicitudes, y \
-                                publica vistas JSON para revisar usuarios, asistencias y \
-                                solicitudes desde el navegador. No hay login, tokens ni claves: \
-                                la app sigue siendo la fuente de verdad y las claves nunca salen \
-                                del telefono."""));
+                                recibe los lotes de usuarios saneados, marcas, intentos fallidos \
+                                de asistencia y solicitudes, y publica vistas JSON para revisar \
+                                usuarios, asistencias, intentos y solicitudes desde el navegador. \
+                                No hay login, tokens ni claves: la app sigue siendo la fuente de \
+                                verdad y las claves nunca salen del telefono."""));
     }
 }

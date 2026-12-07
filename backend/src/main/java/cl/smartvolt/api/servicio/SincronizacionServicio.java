@@ -9,8 +9,10 @@ import cl.smartvolt.api.dto.FaenaSolicitud;
 import cl.smartvolt.api.error.DatosInvalidos;
 import cl.smartvolt.api.modelo.Asistencia;
 import cl.smartvolt.api.modelo.Faena;
+import cl.smartvolt.api.modelo.IntentoAsistencia;
 import cl.smartvolt.api.modelo.SolicitudHoraExtra;
 import cl.smartvolt.api.repositorio.AsistenciaRepositorio;
+import cl.smartvolt.api.repositorio.IntentoAsistenciaRepositorio;
 import cl.smartvolt.api.repositorio.SolicitudRepositorio;
 
 /**
@@ -22,14 +24,17 @@ import cl.smartvolt.api.repositorio.SolicitudRepositorio;
 public class SincronizacionServicio {
 
     private final AsistenciaRepositorio asistencias;
+    private final IntentoAsistenciaRepositorio intentos;
     private final SolicitudRepositorio solicitudes;
     private final FaenaServicio faenas;
 
     public SincronizacionServicio(
             AsistenciaRepositorio asistencias,
+            IntentoAsistenciaRepositorio intentos,
             SolicitudRepositorio solicitudes,
             FaenaServicio faenas) {
         this.asistencias = asistencias;
+        this.intentos = intentos;
         this.solicitudes = solicitudes;
         this.faenas = faenas;
     }
@@ -49,6 +54,23 @@ public class SincronizacionServicio {
             asistencias.insertarSiNoExiste(marca);
         }
         return Map.of("recibidas", marcas.size());
+    }
+
+    /**
+     * Guarda los intentos fallidos del lote y devuelve cuantos se recibieron.
+     * La clave primaria es id, asi que un reenvio no duplica.
+     */
+    public Map<String, Integer> sincronizarIntentos(List<IntentoAsistencia> lote) {
+        if (lote == null) {
+            throw new DatosInvalidos("El lote de intentos es obligatorio");
+        }
+        for (IntentoAsistencia intento : lote) {
+            validarIntento(intento);
+        }
+        for (IntentoAsistencia intento : lote) {
+            intentos.insertarSiNoExiste(intento);
+        }
+        return Map.of("recibidas", lote.size());
     }
 
     /**
@@ -107,6 +129,37 @@ public class SincronizacionServicio {
         }
         if (marca.syncState() == null || marca.syncState().isBlank()) {
             throw new DatosInvalidos("El syncState de la marca es obligatorio");
+        }
+    }
+
+    /**
+     * El intento necesita id, trabajador, faena, hora, tipo y motivo para
+     * poder revisarse. Las coordenadas y la baliza son opcionales.
+     */
+    private void validarIntento(IntentoAsistencia intento) {
+        if (intento == null) {
+            throw new DatosInvalidos("El intento no puede ser nulo");
+        }
+        if (intento.id() == null || intento.id().isBlank()) {
+            throw new DatosInvalidos("El id del intento es obligatorio");
+        }
+        if (intento.workerId() == null || intento.workerId().isBlank()) {
+            throw new DatosInvalidos("El workerId del intento es obligatorio");
+        }
+        if (intento.siteId() == null || intento.siteId().isBlank()) {
+            throw new DatosInvalidos("El siteId del intento es obligatorio");
+        }
+        if (intento.timestampMillis() <= 0) {
+            throw new DatosInvalidos("El timestampMillis del intento es obligatorio");
+        }
+        if (intento.type() == null || intento.type().isBlank()) {
+            throw new DatosInvalidos("El tipo del intento es obligatorio");
+        }
+        if (intento.reason() == null || intento.reason().isBlank()) {
+            throw new DatosInvalidos("El motivo del intento es obligatorio");
+        }
+        if (intento.syncState() == null || intento.syncState().isBlank()) {
+            throw new DatosInvalidos("El syncState del intento es obligatorio");
         }
     }
 

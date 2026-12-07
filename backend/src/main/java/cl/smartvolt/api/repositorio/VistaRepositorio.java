@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import cl.smartvolt.api.dto.AsistenciaVista;
 import cl.smartvolt.api.dto.FechasApi;
+import cl.smartvolt.api.dto.IntentoVista;
 import cl.smartvolt.api.dto.SolicitudVista;
 
 /**
@@ -37,6 +38,25 @@ public class VistaRepositorio {
                 rs.getString("beaconId"),
                 rs.getObject("rssi") == null ? null : ((Number) rs.getObject("rssi")).intValue(),
                 rs.getInt("mockSignal") == 1,
+                rs.getString("syncState")
+        );
+    };
+
+    private static final RowMapper<IntentoVista> MAPEADOR_INTENTO = (rs, fila) -> {
+        long millis = rs.getLong("timestampMillis");
+        return new IntentoVista(
+                rs.getString("id"),
+                rs.getString("workerId"),
+                rs.getString("workerNombre"),
+                rs.getString("siteId"),
+                millis,
+                FechasApi.legible(millis),
+                rs.getString("type"),
+                rs.getString("reason"),
+                rs.getObject("latitude") == null ? null : rs.getDouble("latitude"),
+                rs.getObject("longitude") == null ? null : rs.getDouble("longitude"),
+                rs.getObject("accuracyMeters") == null ? null : rs.getDouble("accuracyMeters"),
+                rs.getString("beaconId"),
                 rs.getString("syncState")
         );
     };
@@ -103,8 +123,35 @@ public class VistaRepositorio {
         return jdbc.query(sql.toString(), MAPEADOR_ASISTENCIA, parametros.toArray());
     }
 
-    public List<SolicitudVista> listarSolicitudes(String siteId, String workerId) {
+    public List<IntentoVista> listarIntentos(String siteId, String workerId) {
         StringBuilder sql = new StringBuilder("""
+                SELECT i.id, i.workerId,
+                       COALESCE(u.nombre, i.workerId) AS workerNombre,
+                       i.siteId, i.timestampMillis, i.type, i.reason, i.latitude,
+                       i.longitude, i.accuracyMeters, i.beaconId, i.syncState
+                FROM intentos_asistencia i
+                LEFT JOIN usuarios u ON u.id = i.workerId
+                """);
+        List<Object> parametros = new ArrayList<>();
+        List<String> condiciones = new ArrayList<>();
+
+        if (siteId != null && !siteId.isBlank()) {
+            condiciones.add("i.siteId = ?");
+            parametros.add(siteId);
+        }
+        if (workerId != null && !workerId.isBlank()) {
+            condiciones.add("i.workerId = ?");
+            parametros.add(workerId);
+        }
+        if (!condiciones.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", condiciones));
+        }
+        sql.append(" ORDER BY i.timestampMillis DESC");
+
+        return jdbc.query(sql.toString(), MAPEADOR_INTENTO, parametros.toArray());
+    }
+
+    public List<SolicitudVista> listarSolicitudes(String siteId, String workerId) {        StringBuilder sql = new StringBuilder("""
                 SELECT s.approvalId, s.workerId,
                        COALESCE(t.nombre, s.workerId) AS workerNombre,
                        s.siteId, s.dateMillis, s.authorizedStartMillis,

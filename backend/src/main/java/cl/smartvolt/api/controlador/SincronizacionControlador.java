@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import cl.smartvolt.api.dto.FaenaSolicitud;
 import cl.smartvolt.api.modelo.Asistencia;
 import cl.smartvolt.api.modelo.Faena;
+import cl.smartvolt.api.modelo.IntentoAsistencia;
 import cl.smartvolt.api.modelo.SolicitudHoraExtra;
 import cl.smartvolt.api.modelo.Usuario;
 import cl.smartvolt.api.servicio.SincronizacionServicio;
@@ -49,6 +50,15 @@ public class SincronizacionControlador {
     @PostMapping("/marcas")
     public Map<String, Integer> marcas(@RequestBody List<Asistencia> marcas) {
         return servicio.sincronizarMarcas(marcas);
+    }
+
+    /**
+     * POST /api/sync/intentos: recibe un lote de intentos fallidos y responde
+     * cuantos llegaron. Repetir el mismo lote no duplica filas.
+     */
+    @PostMapping("/intentos")
+    public Map<String, Integer> intentos(@RequestBody List<IntentoAsistencia> intentos) {
+        return servicio.sincronizarIntentos(intentos);
     }
 
     /**

@@ -7,6 +7,7 @@ import cl.smartvolt.asistencia.datos.local.AppDatabase
 import cl.smartvolt.asistencia.datos.local.SemillaLocal
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.IntentoAsistencia
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.UsuarioSaneado
 import java.io.IOException
@@ -143,6 +144,12 @@ class SincronizacionPendienteTest {
             orden.add("marcas")
             marcasRecibidas += marcas.size
             return Recibidas(marcas.size)
+        }
+
+        override suspend fun sincronizarIntentos(intentos: List<IntentoAsistencia>): Recibidas {
+            if (falla) throw IOException("sin red")
+            orden.add("intentos")
+            return Recibidas(intentos.size)
         }
 
         override suspend fun sincronizarSolicitudes(

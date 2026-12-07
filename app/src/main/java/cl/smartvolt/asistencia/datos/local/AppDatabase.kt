@@ -8,13 +8,20 @@ import androidx.room.RoomDatabase
 // Base de datos local de la app. Room es la fuente principal: usuarios, faena,
 // marcas y solicitudes se leen y escriben acá aunque el backend no exista.
 @Database(
-    entities = [FaenaLocal::class, AsistenciaLocal::class, SolicitudLocal::class, UsuarioLocal::class],
-    version = 2,
+    entities = [
+        FaenaLocal::class,
+        AsistenciaLocal::class,
+        IntentoAsistenciaLocal::class,
+        SolicitudLocal::class,
+        UsuarioLocal::class
+    ],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun faenaDao(): FaenaDao
     abstract fun asistenciaDao(): AsistenciaDao
+    abstract fun intentoAsistenciaDao(): IntentoAsistenciaDao
     abstract fun solicitudDao(): SolicitudDao
     abstract fun usuarioDao(): UsuarioDao
 

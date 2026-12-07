@@ -49,6 +49,7 @@ class ApiTest {
     @BeforeEach
     void limpiarBase() {
         jdbc.update("DELETE FROM asistencias");
+        jdbc.update("DELETE FROM intentos_asistencia");
         jdbc.update("DELETE FROM solicitudes_horas_extra");
         jdbc.update("DELETE FROM usuarios WHERE id LIKE 'TEST-%'");
         jdbc.update("DELETE FROM faenas");
@@ -351,6 +352,83 @@ class ApiTest {
                 .andExpect(jsonPath("$[0].approverNombre").value("Joaquin Rojas"));
     }
 
+    @Test
+    void loteDeIntentosSeGuardaYEsIdempotente() throws Exception {
+        String lote = loteIntentos("I-001", "I-002");
+
+        mockMvc.perform(post("/api/sync/intentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(lote))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(2));
+
+        // Reenviar el mismo lote no duplica filas.
+        mockMvc.perform(post("/api/sync/intentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(lote))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(2));
+
+        Integer cantidad = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM intentos_asistencia", Integer.class);
+        Assertions.assertEquals(2, cantidad);
+
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT workerId, siteId, type, reason, accuracyMeters, beaconId, syncState "
+                        + "FROM intentos_asistencia WHERE id = 'I-001'");
+        Assertions.assertEquals("OBR-001", fila.get("workerId"));
+        Assertions.assertEquals(SITE, fila.get("siteId"));
+        Assertions.assertEquals("CHECK_IN", fila.get("type"));
+        Assertions.assertEquals("Fuera de la geocerca", fila.get("reason"));
+        Assertions.assertEquals(4.5, fila.get("accuracyMeters"));
+        Assertions.assertEquals("BEACON-01", fila.get("beaconId"));
+        Assertions.assertEquals("PENDIENTE", fila.get("syncState"));
+    }
+
+    @Test
+    void intentosGetIncluyeNombreYFechaSinClaves() throws Exception {
+        crearUsuarioPrueba("TEST-INT", "Operaria de Intentos");
+        mockMvc.perform(post("/api/sync/intentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteIntentosDe("I-VISTA-01", "TEST-INT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+
+        mockMvc.perform(get("/api/intentos").param("workerId", "TEST-INT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("I-VISTA-01"))
+                .andExpect(jsonPath("$[0].workerId").value("TEST-INT"))
+                .andExpect(jsonPath("$[0].workerName").value("Operaria de Intentos"))
+                .andExpect(jsonPath("$[0].siteId").value(SITE))
+                .andExpect(jsonPath("$[0].timestampMillis").value(1793617200000L))
+                .andExpect(jsonPath("$[0].fecha").isNotEmpty())
+                .andExpect(jsonPath("$[0].type").value("CHECK_IN"))
+                .andExpect(jsonPath("$[0].reason").value("Fuera de la geocerca"))
+                .andExpect(jsonPath("$[0].latitude").value(-33.40))
+                .andExpect(jsonPath("$[0].longitude").value(-70.60))
+                .andExpect(jsonPath("$[0].accuracyMeters").value(4.5))
+                .andExpect(jsonPath("$[0].beaconId").value("BEACON-01"))
+                .andExpect(jsonPath("$[0].syncState").value("PENDIENTE"))
+                .andExpect(jsonPath("$[0].claveHash").doesNotExist())
+                .andExpect(jsonPath("$[0].clave").doesNotExist())
+                .andExpect(jsonPath("$[0].pin").doesNotExist());
+    }
+
+    @Test
+    void intentoInvalidoResponde400() throws Exception {
+        mockMvc.perform(post("/api/sync/intentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"id": "I-MAL", "workerId": "OBR-001",
+                                  "siteId": "FAENA-DEMO-01", "timestampMillis": 1793617200000,
+                                  "type": "CHECK_IN", "reason": "",
+                                  "syncState": "PENDIENTE"}]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El motivo del intento es obligatorio"));
+    }
+
     private void crearUsuarioPrueba(String id, String nombre) throws Exception {
         mockMvc.perform(post("/api/sync/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -431,6 +509,49 @@ class ApiTest {
                   "createdAtMillis": 1793920200000
                 }]
                 """.formatted(id, workerId);
+    }
+
+    private String loteIntentosDe(String id, String workerId) {
+        return """
+                [{
+                  "id": "%s",
+                  "workerId": "%s",
+                  "siteId": "FAENA-DEMO-01",
+                  "timestampMillis": 1793617200000,
+                  "type": "CHECK_IN",
+                  "reason": "Fuera de la geocerca",
+                  "latitude": -33.40,
+                  "longitude": -70.60,
+                  "accuracyMeters": 4.5,
+                  "beaconId": "BEACON-01",
+                  "syncState": "PENDIENTE"
+                }]
+                """.formatted(id, workerId);
+    }
+
+    private String loteIntentos(String... ids) {
+        StringBuilder lote = new StringBuilder("[");
+        for (int i = 0; i < ids.length; i++) {
+            if (i > 0) {
+                lote.append(',');
+            }
+            lote.append("""
+                    {
+                      "id": "%s",
+                      "workerId": "OBR-001",
+                      "siteId": "FAENA-DEMO-01",
+                      "timestampMillis": 1793617200000,
+                      "type": "CHECK_IN",
+                      "reason": "Fuera de la geocerca",
+                      "latitude": -33.40,
+                      "longitude": -70.60,
+                      "accuracyMeters": 4.5,
+                      "beaconId": "BEACON-01",
+                      "syncState": "PENDIENTE"
+                    }
+                    """.formatted(ids[i]));
+        }
+        return lote.append(']').toString();
     }
 
     private String loteMarcas(String... ids) {

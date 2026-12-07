@@ -2,6 +2,7 @@ package cl.smartvolt.asistencia.datos
 
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.IntentoAsistencia
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
@@ -70,6 +71,10 @@ interface Repositorio {
     suspend fun listarAsistencias(siteId: String?, workerId: String?): List<Asistencia>
 
     suspend fun guardarAsistencia(asistencia: Asistencia): Asistencia
+
+    suspend fun listarIntentos(siteId: String?, workerId: String?): List<IntentoAsistencia>
+
+    suspend fun guardarIntento(intento: IntentoAsistencia): IntentoAsistencia
 
     suspend fun listarSolicitudes(siteId: String?, workerId: String?): List<SolicitudHoraExtra>
 

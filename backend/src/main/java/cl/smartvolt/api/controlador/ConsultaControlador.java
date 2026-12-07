@@ -8,15 +8,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cl.smartvolt.api.dto.AsistenciaVista;
+import cl.smartvolt.api.dto.IntentoVista;
 import cl.smartvolt.api.dto.SolicitudVista;
 import cl.smartvolt.api.repositorio.VistaRepositorio;
 
 /**
  * Vistas JSON de solo lectura para revisar datos desde el navegador.
  *
- * GET /api/asistencias y GET /api/solicitudes agregan el nombre del trabajador
- * y la fecha legible en hora de Chile. Los filtros siteId y workerId son
- * opcionales.
+ * GET /api/asistencias, GET /api/intentos y GET /api/solicitudes agregan el
+ * nombre del trabajador y la fecha legible en hora de Chile. Los filtros
+ * siteId y workerId son opcionales.
  */
 @RestController
 @RequestMapping("/api")
@@ -40,5 +41,12 @@ public class ConsultaControlador {
             @RequestParam(required = false) String siteId,
             @RequestParam(required = false) String workerId) {
         return vistas.listarSolicitudes(siteId, workerId);
+    }
+
+    @GetMapping("/intentos")
+    public List<IntentoVista> intentos(
+            @RequestParam(required = false) String siteId,
+            @RequestParam(required = false) String workerId) {
+        return vistas.listarIntentos(siteId, workerId);
     }
 }

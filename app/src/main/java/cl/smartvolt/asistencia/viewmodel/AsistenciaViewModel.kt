@@ -7,6 +7,7 @@ import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.IntentoAsistencia
 import cl.smartvolt.asistencia.util.Baliza
 import cl.smartvolt.asistencia.util.EstadoBaliza
 import cl.smartvolt.asistencia.util.EstadoPermiso
@@ -40,6 +41,7 @@ data class AsistenciaUiState(
     val guardando: Boolean = false,
     val mensaje: String? = null,
     val pendientes: Int = 0,
+    val intentosFallidos: Int = 0,
     val jornada: Jornada = Jornada(),
     val ultimaMarca: Asistencia? = null,
     val cargando: Boolean = true,
@@ -140,6 +142,7 @@ class AsistenciaViewModel(
             try {
                 val faena = repositorio.obtenerFaena(siteId)
                 val marcas = repositorio.listarAsistencias(siteId = null, workerId = workerId)
+                val intentos = repositorio.listarIntentos(siteId = null, workerId = workerId)
                 _uiState.update {
                     it.copy(
                         cargando = false,
@@ -147,6 +150,7 @@ class AsistenciaViewModel(
                         pendientes = marcas.count { marca ->
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
+                        intentosFallidos = intentos.size,
                         jornada = Fechas.estadoJornada(marcas),
                         deCache = false,
                         error = null
@@ -250,7 +254,9 @@ class AsistenciaViewModel(
     // Registra la salida de la entrada que está abierta.
     fun registrarSalida() = registrar(Asistencia.TYPE_CHECK_OUT)
 
-    // Revisa la jornada y guarda la marca localmente
+    // Revisa la jornada y guarda la marca localmente. Si el intento se bloquea
+    // por geocerca, GPS, baliza, permisos, duplicado o error de guardado, deja
+    // un registro de intento fallido en Room para sincronizarlo después.
     private fun registrar(tipo: String) {
         val estado = _uiState.value
         if (estado.guardando) return
@@ -258,19 +264,21 @@ class AsistenciaViewModel(
         // ojo, la entrada y la salida se guardan como marcas separadas.
         // Con dos pares, entradaAbierta es la que manda y no "tieneEntrada".
         if (tipo == Asistencia.TYPE_CHECK_IN && estado.jornada.entradaAbierta) {
-            _uiState.update {
-                it.copy(mensaje = "Ya tienes una entrada abierta. Registra la salida primero.")
-            }
+            val motivo = "Ya tienes una entrada abierta. Registra la salida primero."
+            registrarIntentoFallido(tipo, motivo, estado)
+            _uiState.update { it.copy(mensaje = "$motivo Intento registrado.") }
             return
         }
         if (tipo == Asistencia.TYPE_CHECK_OUT && !estado.jornada.entradaAbierta) {
-            _uiState.update {
-                it.copy(mensaje = "No hay una entrada abierta para registrar la salida.")
-            }
+            val motivo = "No hay una entrada abierta para registrar la salida."
+            registrarIntentoFallido(tipo, motivo, estado)
+            _uiState.update { it.copy(mensaje = "$motivo Intento registrado.") }
             return
         }
         if (!estado.puedeRegistrar) {
-            _uiState.update { it.copy(mensaje = motivoParaNoRegistrar(estado)) }
+            val motivo = motivoParaNoRegistrar(estado)
+            registrarIntentoFallido(tipo, motivo, estado)
+            _uiState.update { it.copy(mensaje = "$motivo Intento registrado.") }
             return
         }
 
@@ -319,6 +327,13 @@ class AsistenciaViewModel(
                 throw cancelado
             } catch (error: Exception) {
                 // El error va en la tarjeta roja; la marca no se pierde de Room.
+                // El intento fallido sí queda guardado para revisión posterior.
+                val detalle = error.message ?: "error desconocido"
+                registrarIntentoFallido(
+                    tipo,
+                    "No se pudo guardar la marca en el teléfono: $detalle",
+                    estado
+                )
                 _uiState.update {
                     it.copy(
                         mensaje = null,
@@ -331,15 +346,64 @@ class AsistenciaViewModel(
         }
     }
 
+    // Guarda un intento fallido con los datos disponibles. Nunca lanza: si el
+    // guardado falla, la pantalla muestra el motivo original de todas formas.
+    private fun registrarIntentoFallido(
+        tipo: String,
+        motivo: String,
+        estado: AsistenciaUiState
+    ) {
+        val intento = IntentoAsistencia(
+            id = UUID.randomUUID().toString(),
+            workerId = workerId,
+            siteId = siteId,
+            timestampMillis = estado.ubicacion?.capturadaMillis ?: System.currentTimeMillis(),
+            type = tipo,
+            reason = motivo,
+            latitude = estado.ubicacion?.latitude,
+            longitude = estado.ubicacion?.longitude,
+            accuracyMeters = estado.ubicacion?.accuracyMeters,
+            beaconId = estado.baliza?.beaconId,
+            syncState = IntentoAsistencia.PENDING_SYNC
+        )
+        viewModelScope.launch {
+            try {
+                repositorio.guardarIntento(intento)
+                _uiState.update { actual ->
+                    actual.copy(intentosFallidos = actual.intentosFallidos + 1)
+                }
+            } catch (cancelado: CancellationException) {
+                throw cancelado
+            } catch (_: Exception) {
+                // El motivo original ya se muestra en pantalla; no se bloquea
+                // el registro de la marca por no poder guardar la evidencia.
+            }
+        }
+    }
+
     // Explica por que todavia no se puede marcar
     private fun motivoParaNoRegistrar(estado: AsistenciaUiState): String {
         val faena = estado.faena
             ?: return "Faena no configurada. Pide al administrador que configure la faena."
-        if (estado.ubicacion?.estado != EstadoUbicacion.LISTA) {
-            return "Primero verifica la presencia: se necesita una lectura de ubicación."
+        val ubicacion = estado.ubicacion
+        if (ubicacion == null) {
+            return if (estado.permiso == EstadoPermiso.DENEGADO ||
+                estado.permiso == EstadoPermiso.BLOQUEADO
+            ) {
+                "Falta el permiso de ubicación."
+            } else {
+                "Primero verifica la presencia: se necesita una lectura de ubicación."
+            }
         }
-        if (estado.baliza?.estado != EstadoBaliza.ENCONTRADA) {
+        if (ubicacion.estado != EstadoUbicacion.LISTA) {
+            return estado.mensajeUbicacion
+        }
+        val baliza = estado.baliza
+        if (baliza == null) {
             return "Primero verifica la presencia: se necesita detectar la baliza."
+        }
+        if (baliza.estado != EstadoBaliza.ENCONTRADA) {
+            return estado.mensajeBaliza
         }
         val distancia = estado.distanciaMetros
         if (distancia != null && distancia > faena.radiusMeters) {

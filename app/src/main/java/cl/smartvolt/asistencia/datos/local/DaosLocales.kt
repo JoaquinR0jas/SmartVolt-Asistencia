@@ -63,6 +63,41 @@ interface AsistenciaDao {
     suspend fun limpiarTodo()
 }
 
+// Acceso local a los intentos fallidos de asistencia. Se envían en lotes
+// igual que las marcas y conservan el motivo del bloqueo.
+@Dao
+interface IntentoAsistenciaDao {
+    @Query(
+        "SELECT * FROM intentos_asistencia " +
+            "WHERE (:siteId IS NULL OR siteId = :siteId) " +
+            "AND (:workerId IS NULL OR workerId = :workerId) " +
+            "ORDER BY timestampMillis DESC"
+    )
+    suspend fun listar(siteId: String?, workerId: String?): List<IntentoAsistenciaLocal>
+
+    // Lote de intentos todavía no confirmados por el backend.
+    @Query(
+        "SELECT * FROM intentos_asistencia WHERE syncState = 'PENDIENTE' " +
+            "ORDER BY timestampMillis ASC LIMIT :limite"
+    )
+    suspend fun listarPendientes(limite: Int): List<IntentoAsistenciaLocal>
+
+    @Upsert
+    suspend fun guardar(intento: IntentoAsistenciaLocal)
+
+    @Query("UPDATE intentos_asistencia SET syncState = 'SINCRONIZADA' WHERE id IN (:ids)")
+    suspend fun marcarSincronizados(ids: List<String>)
+
+    @Query("SELECT COUNT(*) FROM intentos_asistencia")
+    suspend fun contar(): Int
+
+    @Query("SELECT COUNT(*) FROM intentos_asistencia WHERE syncState = 'PENDIENTE'")
+    suspend fun contarPendientes(): Int
+
+    @Query("DELETE FROM intentos_asistencia")
+    suspend fun limpiarTodo()
+}
+
 // Acceso local a las solicitudes de horas extra.
 @Dao
 interface SolicitudDao {

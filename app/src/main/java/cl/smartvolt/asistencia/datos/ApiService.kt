@@ -2,6 +2,7 @@ package cl.smartvolt.asistencia.datos
 
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
+import cl.smartvolt.asistencia.modelo.IntentoAsistencia
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.UsuarioSaneado
 import retrofit2.http.Body
@@ -27,6 +28,9 @@ interface ApiService {
 
     @POST("api/sync/marcas")
     suspend fun sincronizarMarcas(@Body marcas: List<Asistencia>): Recibidas
+
+    @POST("api/sync/intentos")
+    suspend fun sincronizarIntentos(@Body intentos: List<IntentoAsistencia>): Recibidas
 
     @POST("api/sync/solicitudes")
     suspend fun sincronizarSolicitudes(@Body solicitudes: List<SolicitudHoraExtra>): Recibidas
