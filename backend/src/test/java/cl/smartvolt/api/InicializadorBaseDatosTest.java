@@ -17,8 +17,8 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.sqlite.SQLiteDataSource;
 
 import cl.smartvolt.api.config.InicializadorBaseDatos;
-import cl.smartvolt.api.repositorio.FaenaRepositorio;
-import cl.smartvolt.api.repositorio.UsuarioRepositorio;
+import cl.smartvolt.api.repositorio.faena.FaenaRepositorio;
+import cl.smartvolt.api.repositorio.usuario.UsuarioRepositorio;
 
 /**
  * Pruebas de arranque del esquema, sin levantar el contexto Spring completo.

@@ -3,10 +3,11 @@ package cl.smartvolt.asistencia.viewmodel
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import cl.smartvolt.asistencia.datos.RepositorioOffline
-import cl.smartvolt.asistencia.datos.ResultadoAutenticacion
+import cl.smartvolt.asistencia.datos.repositorio.RepositorioOffline
+import cl.smartvolt.asistencia.datos.repositorio.ResultadoAutenticacion
 import cl.smartvolt.asistencia.datos.local.AppDatabase
 import cl.smartvolt.asistencia.datos.local.SemillaLocal
+import cl.smartvolt.asistencia.viewmodel.comun.LoginViewModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After

@@ -16,7 +16,7 @@ El estado real del proyecto para la defensa:
 
 - 56 pruebas automatizadas: 26 de app y 30 de backend, todas en verde.
 - No hay un reporte de cobertura fresco de esta versión. No se declara un porcentaje.
-- APK final de 13.841.439 bytes y jar de 40.867.689 bytes, generados con JDK 17 desde el commit c44282a.
+- APK final de 13.841.439 bytes y jar de 40.873.204 bytes, generados con JDK 17 desde el código de esta entrega.
 - No se probó en un teléfono físico en esta pasada. GPS, Bluetooth y la interfaz se prueban a mano en el dispositivo. La cámara no forma parte del flujo actual de la app.
 - Docker queda como alternativa opcional de despliegue en `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`. El contenedor no se probó en este entorno y no es la forma de uso de la entrega.
 - El backend ya está publicado en Render en `https://smartvolt-api-joaquin.onrender.com/`. Si la instancia gratuita está dormida, la primera petición tarda unos segundos.

@@ -14,10 +14,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import cl.smartvolt.api.modelo.Faena;
-import cl.smartvolt.api.modelo.Usuario;
-import cl.smartvolt.api.repositorio.FaenaRepositorio;
-import cl.smartvolt.api.repositorio.UsuarioRepositorio;
+import cl.smartvolt.api.modelo.faena.Faena;
+import cl.smartvolt.api.modelo.usuario.Usuario;
+import cl.smartvolt.api.repositorio.faena.FaenaRepositorio;
+import cl.smartvolt.api.repositorio.usuario.UsuarioRepositorio;
 
 /**
  * Crea las tablas al arrancar, migra una tabla usuarios antigua, siembra la

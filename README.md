@@ -119,8 +119,8 @@ El APK release queda en `app\build\outputs\apk\release\app-release.apk` y el jar
 Artefactos finales de esta entrega:
 
 - APK release: 13.841.439 bytes, firmado con esquema V2, certificado `CN=SmartVolt`.
-- Jar: 40.867.689 bytes.
-- Commit de código: `c44282a`. El commit de documentación todavía no existe.
+- Jar: 40.873.204 bytes.
+- Commit de código base: `c44282a`. La reorganización de paquetes conserva la misma lógica.
 - El APK release solo acepta HTTPS y apunta a Render por defecto.
 
 Las copias incluidas en `entrega/` pueden variar en pocos bytes si no se reemplazaron después de la última compilación.
@@ -168,13 +168,81 @@ Backend:
 
 ## Estructura
 
-- `app/src/main/java/cl/smartvolt/asistencia/`: app Android.
-- `app/src/main/java/cl/smartvolt/asistencia/datos/local/`: Room, entidades, DAOs, semilla y mapeos.
-- `app/src/main/java/cl/smartvolt/asistencia/sync/`: WorkManager.
-- `app/src/main/java/cl/smartvolt/asistencia/viewmodel/`: ViewModels.
-- `app/src/main/java/cl/smartvolt/asistencia/ui/view/`: pantallas Compose.
-- `backend/src/main/java/cl/smartvolt/api/`: backend Spring Boot.
-- `entrega/`: APK, jar, scripts y documentos de ejecución.
+La app está separada por capas y por rol. La idea es que al abrir el proyecto se entienda dónde está cada cosa sin buscar entre decenas de archivos planos.
+
+```text
+app/src/main/java/cl/smartvolt/asistencia/
+├── MainActivity.kt
+├── modelo/                 datos del negocio
+├── datos/
+│   ├── api/                Retrofit, clima y errores de red
+│   ├── local/              Room, entidades, DAOs y semilla
+│   ├── repositorio/        contrato y repositorio offline
+│   └── sesion/             sesión persistida
+├── sync/                   WorkManager y sincronización
+├── viewmodel/
+│   ├── comun/              login, registro, perfil e inicio
+│   ├── admin/              usuarios y faena
+│   ├── capataz/            panel y cuadrilla
+│   ├── obrero/             asistencia e historial
+│   └── compartido/         horas extra y reporte
+├── ui/
+│   ├── navigation/         AppNavHost y contenedor de pestañas
+│   ├── components/         piezas visuales reutilizables
+│   ├── theme/              colores y tipografía
+│   └── view/
+│       ├── comun/          splash, login, inicio, perfil y gestión
+│       ├── admin/          usuarios y faena
+│       ├── capataz/        panel y cuadrilla
+│       ├── obrero/         asistencia e historial
+│       └── compartido/     horas extra y reporte
+└── util/                   GPS, baliza, geocerca, fechas y PDF
+```
+
+El backend también está separado por capa y por módulo:
+
+```text
+backend/src/main/java/cl/smartvolt/api/
+├── config/                 base de datos, OpenAPI y registro de peticiones
+├── controlador/
+│   ├── salud/              health
+│   ├── faena/              consulta y edición de faena
+│   ├── sincronizacion/     lotes de la app
+│   ├── consulta/           listas JSON para el navegador
+│   └── usuario/            perfiles saneados
+├── dto/
+│   ├── asistencia/
+│   ├── faena/
+│   ├── comun/
+│   ├── intento/
+│   ├── solicitud/
+│   └── usuario/
+├── modelo/
+│   ├── asistencia/
+│   ├── faena/
+│   ├── intento/
+│   ├── solicitud/
+│   └── usuario/
+├── repositorio/
+│   ├── asistencia/
+│   ├── faena/
+│   ├── intento/
+│   ├── solicitud/
+│   ├── usuario/
+│   └── vista/
+├── servicio/
+│   ├── faena/
+│   ├── sincronizacion/
+│   └── usuario/
+└── error/                  respuestas de error comunes
+```
+
+- `datos/local/`: Room, entidades, DAOs, semilla y mapeos.
+- `sync/`: WorkManager.
+- `viewmodel/`: ViewModels separados por rol.
+- `ui/view/`: pantallas Compose separadas por rol.
+- `backend/`: API Spring Boot y SQLite.
+- `entrega/`: APK, jar y documentos de ejecución.
 
 ## Documentación
 

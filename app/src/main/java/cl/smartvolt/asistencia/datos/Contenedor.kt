@@ -1,11 +1,18 @@
 package cl.smartvolt.asistencia.datos
 
 import android.content.Context
+import cl.smartvolt.asistencia.datos.api.ApiCliente
+import cl.smartvolt.asistencia.datos.api.ApiService
+import cl.smartvolt.asistencia.datos.api.ClimaApiCliente
+import cl.smartvolt.asistencia.datos.api.ClimaRepositorio
+import cl.smartvolt.asistencia.datos.api.ClimaRepositorioRemoto
 import cl.smartvolt.asistencia.datos.local.AppDatabase
 import cl.smartvolt.asistencia.datos.local.SemillaLocal
+import cl.smartvolt.asistencia.datos.repositorio.Repositorio
+import cl.smartvolt.asistencia.datos.repositorio.RepositorioOffline
 import cl.smartvolt.asistencia.sync.ProgramadorSync
 import cl.smartvolt.asistencia.util.Servidor
-import cl.smartvolt.asistencia.util.Sesion
+import cl.smartvolt.asistencia.datos.sesion.Sesion
 
 // Contenedor simple de dependencias. Mantiene una instancia de Retrofit, de la
 // base local y del repositorio para toda la app, sin framework de inyección.

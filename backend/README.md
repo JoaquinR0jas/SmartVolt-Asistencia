@@ -35,6 +35,47 @@ Los endpoints de lectura no exponen claves. Las marcas, solicitudes e intentos r
 nombre del trabajador con `LEFT JOIN usuarios`; si el perfil aun no se sincronizo, usan el
 `workerId`. Los filtros `siteId` y `workerId` son opcionales y se pueden combinar.
 
+## Estructura de paquetes
+
+Cada capa tiene una subcarpeta por modulo. Asi no quedan todos los controladores, servicios
+y repositorios de dominios distintos en la misma carpeta.
+
+```text
+backend/src/main/java/cl/smartvolt/api/
+├── config/                 base de datos, OpenAPI y peticiones
+├── controlador/
+│   ├── salud/
+│   ├── faena/
+│   ├── sincronizacion/
+│   ├── consulta/
+│   └── usuario/
+├── dto/
+│   ├── asistencia/
+│   ├── faena/
+│   ├── comun/
+│   ├── intento/
+│   ├── solicitud/
+│   └── usuario/
+├── modelo/
+│   ├── asistencia/
+│   ├── faena/
+│   ├── intento/
+│   ├── solicitud/
+│   └── usuario/
+├── repositorio/
+│   ├── asistencia/
+│   ├── faena/
+│   ├── intento/
+│   ├── solicitud/
+│   ├── usuario/
+│   └── vista/
+├── servicio/
+│   ├── faena/
+│   ├── sincronizacion/
+│   └── usuario/
+└── error/                  errores comunes
+```
+
 ## Datos de demostracion
 
 Al arrancar, si faltan, se siembran:
@@ -107,5 +148,4 @@ de la tabla de usuarios, error 400, 404 y 409, y faena sin retroceso de version.
 
 ## Codigo
 
-El codigo final de esta entrega esta en el commit `c44282a`. El commit de documentacion
-todavia no existe.
+El codigo de la auditoria esta en el commit `c44282a`. La reorganizacion de paquetes conserva la misma logica.

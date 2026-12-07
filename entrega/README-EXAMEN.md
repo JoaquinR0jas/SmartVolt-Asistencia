@@ -169,8 +169,8 @@ gradlew.bat clean test bootJar
 ```
 
 - APK final: `app\build\outputs\apk\release\app-release.apk` (13.841.439 bytes), firmado V2, certificado `CN=SmartVolt`.
-- Jar final: `backend\build\libs\smartvolt-api.jar` (40.867.689 bytes).
-- Commit de código: `c44282a`. El commit de documentación todavía no existe.
+- Jar final: `backend\build\libs\smartvolt-api.jar` (40.873.204 bytes).
+- Commit de código: `c44282a`.
 
 ## Archivos de la entrega
 

@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.sync.ProgramadorSync
+import cl.smartvolt.asistencia.ui.navigation.AppNavHost
 import cl.smartvolt.asistencia.ui.theme.SmartVoltAsistenciaTheme
 
 // Punto de entrada de la app Android

@@ -148,9 +148,9 @@ Artefactos finales:
 | Archivo | Uso | Tamaño final |
 |---|---|---|
 | app-release.apk | Aplicación Android firmada, solo HTTPS | 13.841.439 bytes |
-| smartvolt-api.jar | Backend de sincronización | 40.867.689 bytes |
+| smartvolt-api.jar | Backend de sincronización | 40.873.204 bytes |
 
-El código final está en el commit `c44282a`. El commit de documentación todavía no existe. El APK release está firmado con esquema V2 y certificado `CN=SmartVolt`.
+El código final está en el commit `c44282a`. El APK release está firmado con esquema V2 y certificado `CN=SmartVolt`.
 
 ## 7. Problemas frecuentes
 
@@ -177,7 +177,7 @@ desinstala la versión anterior y vuelve a instalar el APK release.
 | Archivo | Uso | Tamaño |
 |---|---|---|
 | Svolt-Asistencia.apk | Aplicación Android firmada, release solo HTTPS | 13.841.439 bytes |
-| smartvolt-api.jar | Backend de sincronización | 40.867.689 bytes |
+| smartvolt-api.jar | Backend de sincronización | 40.873.204 bytes |
 | keystore.properties | Credenciales de firma de demostración | - |
 | smartvolt-release.jks | Keystore de la entrega | - |
 | README-EJECUCION.md | Este documento | - |
