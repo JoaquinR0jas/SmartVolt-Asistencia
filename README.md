@@ -145,7 +145,7 @@ El APK release queda en `app\build\outputs\apk\release\app-release.apk` y el jar
 Tamaños de esta entrega:
 
 - `Svolt-Asistencia.apk`: 13.841.443 bytes.
-- `smartvolt-api.jar`: 40.851.875 bytes.
+- `smartvolt-api.jar`: 40.853.027 bytes.
 
 ## Estructura
 

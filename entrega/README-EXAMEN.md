@@ -166,7 +166,7 @@ gradlew.bat clean test bootJar
 ```
 
 - APK: `app\build\outputs\apk\release\app-release.apk` (13.841.443 bytes).
-- Jar: `backend\build\libs\smartvolt-api.jar` (40.851.875 bytes).
+- Jar: `backend\build\libs\smartvolt-api.jar` (40.853.027 bytes).
 
 ## Archivos de la entrega
 

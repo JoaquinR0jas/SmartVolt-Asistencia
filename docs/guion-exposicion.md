@@ -16,7 +16,7 @@ El estado real del proyecto para la defensa:
 
 - 28 pruebas automatizadas: 14 de app y 14 de backend, todas en verde.
 - La cobertura no se volvió a medir después del cambio a modo offline. No conviene afirmar un porcentaje que no esté respaldado por un reporte de esta versión. La brecha frente al 80 % del EFT sigue documentada como pendiente.
-- APK final de 13.841.443 bytes y jar de 40.851.875 bytes, generados con JDK 17 desde el commit de esta entrega.
+- APK final de 13.841.443 bytes y jar de 40.853.027 bytes, generados con JDK 17 desde el commit de esta entrega.
 - No se probó en un teléfono físico en esta pasada. GPS, Bluetooth y la interfaz se prueban a mano en el dispositivo. La cámara no forma parte del flujo actual de la app.
 - Docker está declarado en `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`, pero no se pudo levantar porque Docker no estaba instalado en este entorno. No se debe afirmar que el contenedor está probado.
 - El despliegue en Render lo hace el usuario con **Manual Deploy**; esta pasada deja el código probado y pusheado, pero no despliega.

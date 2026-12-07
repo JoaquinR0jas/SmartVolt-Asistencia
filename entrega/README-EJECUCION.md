@@ -210,7 +210,7 @@ usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
 | Archivo | Uso | Tamaño |
 |---|---|---|
 | Svolt-Asistencia.apk | Aplicación Android firmada | 13.841.443 bytes |
-| smartvolt-api.jar | Backend opcional de sincronización | 40.851.875 bytes |
+| smartvolt-api.jar | Backend opcional de sincronización | 40.853.027 bytes |
 | run-backend.bat | Arranca el backend con Java | - |
 | README-EJECUCION.md | Este documento | - |
 | README-EXAMEN.md | Resumen para la entrega | - |

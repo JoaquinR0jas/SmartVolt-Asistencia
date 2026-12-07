@@ -1,5 +1,7 @@
 package cl.smartvolt.api.config;
 
+import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -7,6 +9,8 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import cl.smartvolt.api.modelo.Faena;
 import cl.smartvolt.api.modelo.Usuario;
@@ -28,26 +32,31 @@ public class InicializadorBaseDatos implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final FaenaRepositorio faenas;
     private final UsuarioRepositorio usuarios;
+    private final TransactionTemplate transacciones;
     private final String faenaPorDefecto;
 
     public InicializadorBaseDatos(
             JdbcTemplate jdbc,
             FaenaRepositorio faenas,
             UsuarioRepositorio usuarios,
+            PlatformTransactionManager gestorTransacciones,
             @Value("${smartvolt.faena-default:FAENA-DEMO-01}") String faenaPorDefecto) {
         this.jdbc = jdbc;
         this.faenas = faenas;
         this.usuarios = usuarios;
+        this.transacciones = new TransactionTemplate(gestorTransacciones);
         this.faenaPorDefecto = faenaPorDefecto;
     }
 
     /**
-     * Punto de entrada al arrancar Spring: crea las tablas, siembra los
-     * perfiles demo y despues la faena por defecto.
+     * Punto de entrada al arrancar Spring: crea las tablas, migra una tabla
+     * usuarios antigua (sin dejar hashes), siembra los perfiles demo y
+     * despues la faena por defecto.
      */
     @Override
     public void run(ApplicationArguments args) {
         crearTablas();
+        migrarUsuariosAntiguos();
         sembrarUsuariosDemo();
         sembrarFaenaPorDefecto();
     }
@@ -106,6 +115,24 @@ public class InicializadorBaseDatos implements ApplicationRunner {
 
         // Perfiles saneados que la app comparte. No hay columnas para clave,
         // PIN ni hash: esos datos nunca salen del telefono.
+        crearTablaUsuarios();
+
+        // Indices para los filtros y el orden que usan asistencias y solicitudes.
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_workerId ON asistencias(workerId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_siteId ON asistencias(siteId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_timestampMillis ON asistencias(timestampMillis)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_workerId ON solicitudes_horas_extra(workerId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_siteId ON solicitudes_horas_extra(siteId)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_createdAtMillis ON solicitudes_horas_extra(createdAtMillis)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_faena ON usuarios(faenaId)");
+    }
+
+    /**
+     * Tabla usuarios segura. La usan tanto la creacion normal como la
+     * migracion de una base antigua que todavia tenia claveHash.
+     */
+    private void crearTablaUsuarios() {
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS usuarios (
                   id TEXT PRIMARY KEY,
@@ -118,16 +145,37 @@ public class InicializadorBaseDatos implements ApplicationRunner {
                   creadoMillis INTEGER NOT NULL
                 )
                 """);
+    }
 
-        // Indices para los filtros y el orden que usan asistencias y solicitudes.
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_workerId ON asistencias(workerId)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_siteId ON asistencias(siteId)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_asistencias_timestampMillis ON asistencias(timestampMillis)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_workerId ON solicitudes_horas_extra(workerId)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_siteId ON solicitudes_horas_extra(siteId)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_solicitudes_createdAtMillis ON solicitudes_horas_extra(createdAtMillis)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol)");
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_faena ON usuarios(faenaId)");
+    /**
+     * Una base local creada por una version anterior puede tener una tabla
+     * usuarios con claveHash NOT NULL. Eso rompe el nuevo INSERT y ademas
+     * dejaria hashes en el backend. La migracion copia solo los campos
+     * visibles, elimina la tabla antigua y no conserva claves.
+     */
+    private void migrarUsuariosAntiguos() {
+        List<String> columnas = jdbc.query(
+                "PRAGMA table_info(usuarios)",
+                (rs, numero) -> rs.getString("name"));
+        if (!columnas.contains("claveHash") && !columnas.contains("clave")) {
+            return;
+        }
+
+        transacciones.executeWithoutResult(estado -> {
+            jdbc.execute("DROP TABLE IF EXISTS usuarios_legacy");
+            jdbc.execute("ALTER TABLE usuarios RENAME TO usuarios_legacy");
+            crearTablaUsuarios();
+            jdbc.update("""
+                    INSERT OR IGNORE INTO usuarios
+                        (id, nombre, correo, rol, faenaId, capatazId, activo, creadoMillis)
+                    SELECT id, nombre, correo, rol, faenaId, capatazId, activo, creadoMillis
+                    FROM usuarios_legacy
+                    """);
+            jdbc.execute("DROP TABLE usuarios_legacy");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol)");
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_usuarios_faena ON usuarios(faenaId)");
+        });
+        log.info("Tabla usuarios antigua migrada sin conservar claves ni hashes");
     }
 
     /**
