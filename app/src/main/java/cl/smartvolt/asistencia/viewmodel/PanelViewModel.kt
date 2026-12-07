@@ -6,7 +6,6 @@ import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
-import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.faenaPorDefecto
 import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.Sesion
@@ -56,19 +55,11 @@ class PanelViewModel(
             try {
                 val faena = repositorio.obtenerFaena(siteId) ?: faenaPorDefecto()
                 val marcas = repositorio.listarAsistencias(siteId = siteId, workerId = null)
-                // El capataz no puede listar todos los usuarios: usa su cuadrilla.
-                val usuarios = if (Sesion.usuario?.rol == Rol.CAPATAZ) {
-                    val capatazId = Sesion.usuario?.id
-                    if (capatazId.isNullOrBlank()) {
-                        emptyList()
-                    } else {
-                        runCatching { repositorio.listarCuadrilla(capatazId) }
-                            .getOrDefault(emptyList())
-                    }
-                } else {
-                    runCatching { repositorio.listarUsuarios() }
-                        .getOrDefault(emptyList())
-                }
+                // El panel es de toda la faena, también para el capataz. Se
+                // necesitan los nombres de todos los que aparecen en las marcas;
+                // si no, los trabajadores de otra cuadrilla se ven como ID.
+                val usuarios = runCatching { repositorio.listarUsuarios() }
+                    .getOrDefault(emptyList())
                 val nombres = usuarios.associate { it.id to it.nombre }
                 val hoy = marcas.filter { Fechas.esHoy(it.timestampMillis) }
                 val ultimas = hoy.groupBy { it.workerId }

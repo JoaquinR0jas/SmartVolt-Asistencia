@@ -24,9 +24,14 @@ object Permisos {
 
     // Permisos necesarios para ubicacion y escaneo de balizas
     fun permisosPresencia(): Array<String> {
-        // según la versión de Android cambia lo que hay que pedir para el bluetooth
+        // según la versión de Android cambia lo que hay que pedir para el bluetooth.
+        // En Android 12+ se necesita SCAN para buscar y CONNECT para consultar
+        // el estado del adaptador antes de iniciar el escaneo.
         val bluetooth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN)
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
         } else {
             ubicacion
         }

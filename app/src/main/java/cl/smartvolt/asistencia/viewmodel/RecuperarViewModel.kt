@@ -17,7 +17,6 @@ data class RecuperarUiState(
     val correo: String = "",
     val errorCorreo: String = "",
     val cargando: Boolean = false,
-    val claveTemporal: String? = null,
     val mensaje: String = "",
     val mensajeEsError: Boolean = false
 )
@@ -39,7 +38,6 @@ class RecuperarViewModel(
             it.copy(
                 correo = valor,
                 errorCorreo = "",
-                claveTemporal = null,
                 mensaje = "",
                 mensajeEsError = false
             )
@@ -61,7 +59,7 @@ class RecuperarViewModel(
 
         viewModelScope.launch {
             _uiState.update {
-                it.copy(cargando = true, mensaje = "", mensajeEsError = false, claveTemporal = null)
+                it.copy(cargando = true, mensaje = "", mensajeEsError = false)
             }
             try {
                 val mensaje = repositorio.solicitarRecuperacion(estado.correo.trim())

@@ -163,6 +163,8 @@ class Ubicacion(private val context: Context) {
     // Tiempos usados al esperar la ubicacion
     private companion object {
         const val TIEMPO_ESPERA_MILLIS = 15_000L
-        const val EDAD_MAXIMA_MILLIS = 120_000L
+        // Una ubicación de hace dos minutos puede ser de otro lugar. Se acepta
+        // como respaldo solo una lectura de los últimos 30 segundos.
+        const val EDAD_MAXIMA_MILLIS = 30_000L
     }
 }

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Misma regla para Android 12 y posteriores: la base con ubicaciones no se
-  copia a la nube ni se transfiere a otro dispositivo.
+  La base local guarda usuarios, marcas y coordenadas. Se excluye completa de
+  la copia en la nube y de la transferencia a otro dispositivo.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude
             domain="database"
-            path="smartvolt_cache.db" />
+            path="." />
     </cloud-backup>
     <device-transfer>
         <exclude
             domain="database"
-            path="smartvolt_cache.db" />
+            path="." />
     </device-transfer>
 </data-extraction-rules>

@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,7 +42,7 @@ import cl.smartvolt.asistencia.ui.components.SmartVoltTopBar
 import cl.smartvolt.asistencia.viewmodel.RecuperarViewModel
 
 @Composable
-// Pantalla para pedir una clave temporal y mostrarla al usuario.
+// Pantalla que explica cómo recuperar la clave con ayuda del administrador.
 fun RecuperarView(
     onVolver: () -> Unit,
     viewModel: RecuperarViewModel = viewModel()
@@ -127,8 +126,7 @@ fun RecuperarView(
                 }
 
                 // MENSAJE DE ERROR O AVISO GENÉRICO
-                val clave = estado.claveTemporal?.takeIf { it.isNotBlank() }
-                if (estado.mensaje.isNotEmpty() && clave == null) {
+                if (estado.mensaje.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -156,55 +154,9 @@ fun RecuperarView(
                     }
                 }
 
-                // CLAVE TEMPORAL
-                if (clave != null) {
-                    Spacer(Modifier.height(16.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Key,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "Tu clave temporal",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = clave,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = estado.mensaje.ifBlank {
-                                    "Ingresa con esta clave y cámbiala desde Mi perfil."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "Por seguridad, cambia la clave temporal desde Mi perfil " +
-                        "después de ingresar.",
+                    text = "El administrador restablecerá tu clave desde la sección Usuarios.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

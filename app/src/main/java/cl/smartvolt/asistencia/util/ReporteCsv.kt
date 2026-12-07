@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter
 object ReporteCsv {
 
     // Nombre del archivo CSV
-    fun nombreArchivo(month: YearMonth): String = "registro-smartvolt-$month.csv"
+    fun nombreArchivo(month: YearMonth): String = "registro-svolt-$month.csv"
 
     // Genera el contenido del CSV fila por fila
     fun contenido(report: MonthlyReport, zone: ZoneId = ZoneId.systemDefault()): String {

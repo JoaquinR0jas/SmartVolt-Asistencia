@@ -124,8 +124,17 @@ class AsistenciaViewModel(
     // Constructor que usa viewModel() en Compose.
     constructor(application: Application) : this(application, Contenedor.repositorio)
 
-    private val workerId = Sesion.usuario?.id ?: Asistencia.WORKER_ID
+    // Sin sesión no se inventa un trabajador de demostración: una marca sin
+    // dueño se atribuiría a otra cuenta. La pantalla queda bloqueada.
+    private val workerId = Sesion.usuario?.id.orEmpty()
     private val siteId = Sesion.usuario?.faenaId.orEmpty()
+
+    // Evita dos marcas por un doble toque antes de que Compose alcance a
+    // deshabilitar el botón.
+    private var registrando = false
+    // Evita guardar dos veces el mismo intento fallido por toques repetidos.
+    private var ultimaFirmaIntento: String? = null
+    private var ultimoIntentoMillis = 0L
 
     private val _uiState = MutableStateFlow(AsistenciaUiState())
     val uiState: StateFlow<AsistenciaUiState> = _uiState.asStateFlow()
@@ -147,8 +156,12 @@ class AsistenciaViewModel(
                     it.copy(
                         cargando = false,
                         faena = faena,
+                        // La tarjeta de sincronización cuenta marcas e intentos
+                        // pendientes; antes solo miraba las marcas.
                         pendientes = marcas.count { marca ->
                             marca.syncState == Asistencia.PENDING_SYNC
+                        } + intentos.count { intento ->
+                            intento.syncState == IntentoAsistencia.PENDING_SYNC
                         },
                         intentosFallidos = intentos.size,
                         jornada = Fechas.estadoJornada(marcas),
@@ -259,35 +272,48 @@ class AsistenciaViewModel(
     // un registro de intento fallido en Room para sincronizarlo después.
     private fun registrar(tipo: String) {
         val estado = _uiState.value
-        if (estado.guardando) return
+        if (estado.guardando || registrando) return
+        if (workerId.isBlank() || siteId.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    mensaje = null,
+                    error = "No hay una sesión activa. Vuelve a iniciar sesión."
+                )
+            }
+            return
+        }
 
         // ojo, la entrada y la salida se guardan como marcas separadas.
         // Con dos pares, entradaAbierta es la que manda y no "tieneEntrada".
         if (tipo == Asistencia.TYPE_CHECK_IN && estado.jornada.entradaAbierta) {
             val motivo = "Ya tienes una entrada abierta. Registra la salida primero."
-            registrarIntentoFallido(tipo, motivo, estado)
-            _uiState.update { it.copy(mensaje = "$motivo Intento registrado.") }
+            registrando = true
+            registrarIntentoFallido(tipo, motivo, estado) { registrando = false }
+            _uiState.update { it.copy(mensaje = motivo) }
             return
         }
         if (tipo == Asistencia.TYPE_CHECK_OUT && !estado.jornada.entradaAbierta) {
             val motivo = "No hay una entrada abierta para registrar la salida."
-            registrarIntentoFallido(tipo, motivo, estado)
-            _uiState.update { it.copy(mensaje = "$motivo Intento registrado.") }
+            registrando = true
+            registrarIntentoFallido(tipo, motivo, estado) { registrando = false }
+            _uiState.update { it.copy(mensaje = motivo) }
             return
         }
         if (!estado.puedeRegistrar) {
             val motivo = motivoParaNoRegistrar(estado)
-            registrarIntentoFallido(tipo, motivo, estado)
-            _uiState.update { it.copy(mensaje = "$motivo Intento registrado.") }
+            registrando = true
+            registrarIntentoFallido(tipo, motivo, estado) { registrando = false }
+            _uiState.update { it.copy(mensaje = motivo) }
             return
         }
 
         val lectura = estado.ubicacion ?: return
         val escaneo = estado.baliza ?: return
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(guardando = true, mensaje = null) }
+        registrando = true
+        _uiState.update { it.copy(guardando = true, mensaje = null) }
 
+        viewModelScope.launch {
             try {
                 val marca = Asistencia(
                     id = UUID.randomUUID().toString(),
@@ -341,6 +367,7 @@ class AsistenciaViewModel(
                     )
                 }
             } finally {
+                registrando = false
                 _uiState.update { it.copy(guardando = false) }
             }
         }
@@ -351,8 +378,19 @@ class AsistenciaViewModel(
     private fun registrarIntentoFallido(
         tipo: String,
         motivo: String,
-        estado: AsistenciaUiState
+        estado: AsistenciaUiState,
+        alTerminar: () -> Unit = {}
     ) {
+        val ahora = System.currentTimeMillis()
+        val firma = "$tipo|$motivo"
+        if (firma == ultimaFirmaIntento && ahora - ultimoIntentoMillis < 5_000L) {
+            // El mismo motivo ya quedó registrado hace instantes: no se
+            // duplica la evidencia por un segundo toque.
+            alTerminar()
+            return
+        }
+        ultimaFirmaIntento = firma
+        ultimoIntentoMillis = ahora
         val intento = IntentoAsistencia(
             id = UUID.randomUUID().toString(),
             workerId = workerId,
@@ -370,13 +408,22 @@ class AsistenciaViewModel(
             try {
                 repositorio.guardarIntento(intento)
                 _uiState.update { actual ->
-                    actual.copy(intentosFallidos = actual.intentosFallidos + 1)
+                    actual.copy(
+                        intentosFallidos = actual.intentosFallidos + 1,
+                        pendientes = actual.pendientes + 1,
+                        mensaje = "$motivo Intento registrado."
+                    )
                 }
             } catch (cancelado: CancellationException) {
                 throw cancelado
             } catch (_: Exception) {
-                // El motivo original ya se muestra en pantalla; no se bloquea
-                // el registro de la marca por no poder guardar la evidencia.
+                // El motivo original se mantiene en pantalla y el intento no
+                // se contabiliza si Room no pudo guardarlo.
+                _uiState.update { actual ->
+                    actual.copy(mensaje = "$motivo No se pudo guardar el intento.")
+                }
+            } finally {
+                alTerminar()
             }
         }
     }

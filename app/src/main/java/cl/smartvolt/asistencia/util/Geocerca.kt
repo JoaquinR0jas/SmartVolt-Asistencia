@@ -24,6 +24,8 @@ object Geocerca {
             cos(Math.toRadians(latitudA)) *
             cos(Math.toRadians(latitudB)) *
             sin(deltaLongitud / 2).pow(2)
-        return 2 * RADIO_TIERRA_METROS * asin(sqrt(a))
+        // En puntos casi antípodas el error de coma flotante puede dejar a
+        // ligeramente sobre 1 y sqrt/asin devolverían NaN.
+        return 2 * RADIO_TIERRA_METROS * asin(sqrt(a.coerceIn(0.0, 1.0)))
     }
 }

@@ -20,4 +20,11 @@ class GeocercaTest {
 
         assertTrue("Distancia inesperada: $distancia", distancia in 990.0..1_010.0)
     }
+
+    @Test
+    fun `los puntos casi antipodas no producen NaN`() {
+        val distancia = Geocerca.distanciaMetros(0.0, 0.0, 0.0, 180.0)
+
+        assertTrue("Distancia inesperada: $distancia", distancia in 20_000_000.0..20_050_000.0)
+    }
 }

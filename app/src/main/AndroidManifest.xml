@@ -16,6 +16,12 @@
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
         tools:targetApi="s" />
+    <!-- Android 12+ exige BLUETOOTH_CONNECT para consultar el estado del
+         adaptador (isEnabled) antes de escanear. Sin este permiso el escaneo
+         falla con SecurityException en equipos con Android 12 o superior. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_CONNECT"
+        tools:targetApi="s" />
     <uses-permission
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
@@ -48,7 +54,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.SmartVoltAsistencia">
         <activity
             android:name=".MainActivity"

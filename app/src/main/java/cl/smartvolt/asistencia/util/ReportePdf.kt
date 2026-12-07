@@ -25,7 +25,7 @@ object ReportePdf {
     private const val LIMITE_INFERIOR = 790f
 
     // Nombre del archivo PDF
-    fun nombreArchivo(month: YearMonth): String = "registro-smartvolt-$month.pdf"
+    fun nombreArchivo(month: YearMonth): String = "registro-svolt-$month.pdf"
 
     // Arma el PDF completo con resumen y detalle
     fun construir(
@@ -73,7 +73,7 @@ object ReportePdf {
 
         fun cerrarPagina() {
             lienzo.drawLine(MARGEN, 810f, ANCHO - MARGEN, 810f, linea)
-            lienzo.drawText("SmartVolt - Registro del mes", MARGEN, 824f, pequeno)
+            lienzo.drawText("Svolt - Registro del mes", MARGEN, 824f, pequeno)
             val pie = pincel(8f, Color.rgb(110, 118, 128)).apply { textAlign = Paint.Align.RIGHT }
             lienzo.drawText("Página $numeroPagina", ANCHO - MARGEN, 824f, pie)
             documento.finishPage(pagina)

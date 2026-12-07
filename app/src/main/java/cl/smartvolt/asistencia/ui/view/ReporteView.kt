@@ -224,14 +224,24 @@ fun ReporteView(
                     onClick = {
                         // El PDF se arma fuera del hilo principal.
                         alcance.launch {
-                            val bytes = withContext(Dispatchers.IO) {
-                                ReportePdf.construir(
-                                    report = reporte,
-                                    siteName = nombreFaena
-                                )
+                            val bytes = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    ReportePdf.construir(
+                                        report = reporte,
+                                        siteName = nombreFaena
+                                    )
+                                }
+                            }.getOrNull()
+                            if (bytes == null) {
+                                Toast.makeText(
+                                    context,
+                                    "No se pudo generar el PDF.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                pdfPendiente = bytes
+                                guardarPdf.launch(ReportePdf.nombreArchivo(reporte.month))
                             }
-                            pdfPendiente = bytes
-                            guardarPdf.launch(ReportePdf.nombreArchivo(reporte.month))
                         }
                     },
                     modifier = Modifier

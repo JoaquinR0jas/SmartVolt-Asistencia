@@ -70,6 +70,9 @@ fun MainContainerView(
     val entrada by nav.currentBackStackEntryAsState()
     val rutaActual = entrada?.destination?.route ?: RUTA_INICIO
     val mostrarBarra = pestanas.any { it.ruta == rutaActual }
+    // Los guardias de rol usan la sesión viva, no una copia de cuando se abrió
+    // el contenedor. Así un cambio de rol o una baja se refleja al instante.
+    val usuarioSesion = usuarioVigente(usuario)
 
     // la barra de abajo solo aparece en las pestañas, no en las pantallas internas
     Scaffold(
@@ -107,11 +110,10 @@ fun MainContainerView(
             modifier = Modifier.padding(padding)
         ) {
             composable(RUTA_INICIO) {
-                // Leemos la sesión otra vez para que el saludo cambie si se edita
-                // el perfil, sin depender de que el contenedor se vuelva a crear.
-                val usuarioActual = usuarioVigente(usuario)
+                // El saludo cambia si se edita el perfil, sin depender de que
+                // el contenedor se vuelva a crear.
                 InicioView(
-                    usuario = usuarioActual,
+                    usuario = usuarioSesion,
                     onIrAsistencia = { nav.irAPestana(RUTA_ASISTENCIA) },
                     onIrHistorial = { nav.irAPestana(RUTA_HISTORIAL) },
                     onAbrirPanel = { nav.navigate(RUTA_PANEL) { launchSingleTop = true } },
@@ -134,9 +136,8 @@ fun MainContainerView(
             composable(RUTA_GESTION) {
                 // El nombre y el correo salen de la sesión viva, no del valor
                 // que se pasó al abrir el contenedor.
-                val usuarioActual = usuarioVigente(usuario)
                 GestionView(
-                    usuario = usuarioActual,
+                    usuario = usuarioSesion,
                     onAbrirPanel = { nav.navigate(RUTA_PANEL) { launchSingleTop = true } },
                     onAbrirFaena = { nav.navigate(RUTA_FAENA) { launchSingleTop = true } },
                     onAbrirReporte = { nav.navigate(RUTA_REPORTE) { launchSingleTop = true } },
@@ -152,8 +153,8 @@ fun MainContainerView(
 
             // panel operativo: admin, supervisor y capataz
             composable(RUTA_PANEL) {
-                if (usuario.rol == Rol.ADMIN || usuario.rol == Rol.SUPERVISOR ||
-                    usuario.rol == Rol.CAPATAZ
+                if (usuarioSesion.rol == Rol.ADMIN || usuarioSesion.rol == Rol.SUPERVISOR ||
+                    usuarioSesion.rol == Rol.CAPATAZ
                 ) {
                     PanelView(onVolver = { nav.popBackStack() })
                 } else {
@@ -168,7 +169,7 @@ fun MainContainerView(
 
             // usuarios: el admin los administra y el supervisor los revisa
             composable(RUTA_USUARIOS) {
-                if (usuario.rol != Rol.ADMIN && usuario.rol != Rol.SUPERVISOR) {
+                if (usuarioSesion.rol != Rol.ADMIN && usuarioSesion.rol != Rol.SUPERVISOR) {
                     AccesoDenegado(
                         titulo = "Usuarios",
                         detalle = "Solo el administrador y el supervisor pueden ver los usuarios.",
@@ -177,23 +178,22 @@ fun MainContainerView(
                 } else {
                     UsuariosView(
                         onVolver = { nav.popBackStack() },
-                        soloLectura = usuario.rol == Rol.SUPERVISOR
+                        soloLectura = usuarioSesion.rol == Rol.SUPERVISOR
                     )
                 }
             }
 
             // perfil propio para todos los roles
             composable(RUTA_PERFIL) {
-                val usuarioActual = usuarioVigente(usuario)
                 PerfilView(
-                    usuario = usuarioActual,
+                    usuario = usuarioSesion,
                     onVolver = { nav.popBackStack() }
                 )
             }
 
             // solo el capataz ve su propia cuadrilla
             composable(RUTA_CUADRILLA) {
-                if (usuario.rol != Rol.CAPATAZ) {
+                if (usuarioSesion.rol != Rol.CAPATAZ) {
                     AccesoDenegado(
                         titulo = "Mi cuadrilla",
                         detalle = "Esta sección está disponible para el capataz.",
@@ -201,7 +201,7 @@ fun MainContainerView(
                     )
                 } else {
                     CuadrillaView(
-                        usuario = usuario,
+                        usuario = usuarioSesion,
                         onVolver = { nav.popBackStack() }
                     )
                 }
@@ -209,7 +209,7 @@ fun MainContainerView(
 
             // el admin es el único que puede cambiar la faena
             composable(RUTA_FAENA) {
-                if (usuario.rol != Rol.ADMIN) {
+                if (usuarioSesion.rol != Rol.ADMIN) {
                     AccesoDenegado(
                         titulo = "Faena",
                         detalle = "Solo el administrador puede cambiar el lugar de la faena.",
@@ -224,7 +224,7 @@ fun MainContainerView(
             }
 
             composable(RUTA_REPORTE) {
-                if (usuario.rol != Rol.ADMIN && usuario.rol != Rol.SUPERVISOR) {
+                if (usuarioSesion.rol != Rol.ADMIN && usuarioSesion.rol != Rol.SUPERVISOR) {
                     AccesoDenegado(
                         titulo = "Registro del mes",
                         detalle = "Solo el administrador y el supervisor pueden ver el registro.",
@@ -233,16 +233,16 @@ fun MainContainerView(
                 } else {
                     ReporteView(
                         siteName = "",
-                        rol = usuario.rol,
+                        rol = usuarioSesion.rol,
                         onVolver = { nav.popBackStack() }
                     )
                 }
             }
 
             composable(RUTA_HORAS_EXTRA) {
-                when (usuario.rol) {
+                when (usuarioSesion.rol) {
                     Rol.OBRERO, Rol.ADMIN -> HorasExtraView(
-                        usuario = usuario,
+                        usuario = usuarioSesion,
                         onVolver = { nav.popBackStack() }
                     )
 

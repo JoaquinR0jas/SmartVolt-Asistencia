@@ -64,6 +64,8 @@ class SincronizacionPendienteTest {
         assertEquals(0, resultado.pendientes)
         assertEquals(Asistencia.SYNCED, repositorio.ultimaAsistencia()?.syncState)
         assertEquals(1, api.marcasRecibidas)
+        // El backend recibe la marca ya confirmada, no la copia PENDIENTE.
+        assertEquals(Asistencia.SYNCED, api.estadoMarcaRecibido)
         // Los tres perfiles saneados viajan antes que las marcas.
         assertEquals(3, api.usuariosRecibidos)
         assertEquals("usuarios", api.orden.first())
@@ -119,6 +121,7 @@ class SincronizacionPendienteTest {
         var marcasRecibidas = 0
         var solicitudesRecibidas = 0
         var usuariosRecibidos = 0
+        var estadoMarcaRecibido: String? = null
         val orden = mutableListOf<String>()
 
         override suspend fun salud(): EstadoSalud = EstadoSalud("ok")
@@ -143,6 +146,7 @@ class SincronizacionPendienteTest {
             if (falla) throw IOException("sin red")
             orden.add("marcas")
             marcasRecibidas += marcas.size
+            estadoMarcaRecibido = marcas.firstOrNull()?.syncState
             return Recibidas(marcas.size)
         }
 

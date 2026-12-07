@@ -102,7 +102,8 @@ fun CuadrillaView(
 
                 if (!estado.cargando && estado.error == null && estado.obreros.isEmpty()) {
                     Text(
-                        text = "Todavía no tienes obreros asignados. El administrador los asigna desde Usuarios.",
+                        text = "Todavía no tienes obreros asignados. Aparecerán aquí " +
+                            "cuando el administrador cree obreros para tu cuadrilla.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
