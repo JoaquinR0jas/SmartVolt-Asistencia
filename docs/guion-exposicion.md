@@ -10,16 +10,16 @@
 - Formato: demo local en el teléfono, sin backend, y demo opcional de sincronización. Swagger se muestra en el PC.
 - Respaldo: APK instalado, capturas de la demo y el jar del backend en la carpeta de entrega.
 
-Svolt es una aplicación Android para registrar la entrada y la salida de trabajadores en una faena. El teléfono pide ubicación y una baliza Bluetooth cercana, valida que el trabajador esté dentro del radio configurado y guarda la marca en Room. La app abre y funciona sin backend: los usuarios, la faena, las marcas y las solicitudes viven primero en el teléfono. El backend Spring Boot es opcional y solo sincroniza. El administrador crea y desactiva usuarios, el capataz revisa su cuadrilla, el supervisor consulta el panel y el reporte, y el obrero marca su asistencia y pide horas extra. El clima de la faena se consulta en Open-Meteo.
+Svolt es una aplicación Android para registrar la entrada y la salida de trabajadores en una faena. El teléfono pide ubicación y una baliza Bluetooth cercana, valida que el trabajador esté dentro del radio configurado y guarda la marca en Room. La app abre y funciona sin backend: los usuarios, la faena, las marcas y las solicitudes viven primero en el teléfono. El backend Spring Boot ya está publicado en Render y solo sincroniza. El administrador es el único que administra Usuarios y cambia la faena; el capataz ve Mi cuadrilla, Panel de faena y Registro del mes; el obrero marca su asistencia y pide horas extra. El clima de la faena se consulta en Open-Meteo.
 
 El estado real del proyecto para la defensa:
 
 - 56 pruebas automatizadas: 26 de app y 30 de backend, todas en verde.
 - No hay un reporte de cobertura fresco de esta versión. No se declara un porcentaje.
-- APK final de 13.841.439 bytes y jar de 40.867.705 bytes, generados con JDK 17 desde el commit 5394d08.
+- APK final de 13.841.439 bytes y jar de 40.867.689 bytes, generados con JDK 17 desde el commit c44282a.
 - No se probó en un teléfono físico en esta pasada. GPS, Bluetooth y la interfaz se prueban a mano en el dispositivo. La cámara no forma parte del flujo actual de la app.
-- Docker está declarado en `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`, pero no se pudo levantar porque Docker no estaba instalado en este entorno. No se debe afirmar que el contenedor está probado.
-- El despliegue en Render lo hace el usuario con Manual Deploy. La instancia pública debe redesplegarse para publicar esta versión.
+- Docker queda como alternativa opcional de despliegue en `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`. El contenedor no se probó en este entorno y no es la forma de uso de la entrega.
+- El backend ya está publicado en Render en `https://smartvolt-api-joaquin.onrender.com/`. Si la instancia gratuita está dormida, la primera petición tarda unos segundos.
 - La sincronización necesita que el teléfono alcance la URL del backend. Si no la alcanza, la app sigue funcionando y las marcas quedan pendientes.
 
 ## 2. Antes de presentar
@@ -29,65 +29,37 @@ El estado real del proyecto para la defensa:
 Hay dos demos y conviene ensayar las dos:
 
 1. Demo local, siempre disponible: abrir la app, entrar con las cuentas locales, mostrar la faena, registrar una marca, verla pendiente, abrir el historial y el reporte. No necesita backend.
-2. Demo de sincronización, opcional: levantar el backend, configurar la URL en Servidor, mostrar health y Swagger, y ver una marca pasar de `PENDIENTE` a `SINCRONIZADA`.
+2. Demo de sincronización, opcional: abrir el backend de Render en el navegador, mostrar health y Swagger, y ver una marca pasar de `PENDIENTE` a `SINCRONIZADA`.
 
-Si el tiempo o la red fallan, la demo local es la principal. La sincronización se muestra solo si el backend ya respondió antes de la exposición.
+Si el tiempo o la red fallan, la demo local es la principal. La sincronización se muestra solo si Render ya respondió antes de la exposición.
 
 ### 2.2 Revisión del PC
 
-1. Encender el PC y conectarlo a la misma red Wi-Fi que el teléfono, solo si se usará la sincronización por Wi-Fi.
-2. Abrir una terminal en la carpeta del proyecto.
-3. Verificar que Java 17 esté disponible:
-
-```powershell
-java -version
-```
-
-Debe mostrar una versión 17. Si no aparece, usar el JDK instalado:
-
-```powershell
-$env:JAVA_HOME = "C:\Users\juako\.jdks\jdk-17.0.20.1+1"
-```
-
-4. Probar el arranque del backend desde la carpeta de entrega:
-
-```powershell
-cd C:\Users\juako\Desktop\Svolt\Codigo\entrega
-.\run-backend.bat
-```
-
-La ventana debe mostrar el puerto 8080 y el mensaje de que el backend solo sincroniza. No cerrar esa ventana durante la demo.
-
-5. Probar la salud del backend en otra terminal:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/api/health
-```
-
-Debe responder `status: ok`.
-
-6. Abrir Swagger en el navegador:
+1. Encender el PC y abrir el backend publicado en Render:
 
 ```text
-http://localhost:8080/swagger-ui/index.html
+https://smartvolt-api-joaquin.onrender.com/api/health
 ```
 
-7. Anotar la IP local del PC para el teléfono:
+2. Si la respuesta tarda, esperar unos segundos: la instancia gratuita puede estar dormida.
+3. Abrir Swagger:
 
-```powershell
-ipconfig
+```text
+https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html
 ```
 
-Buscar la IPv4 de la Wi-Fi, por ejemplo `192.168.1.36`.
+4. Dejar abiertas las listas de `/api/usuarios`, `/api/asistencias`, `/api/solicitudes` y `/api/intentos`.
 
-8. Verificar el APK que se va a instalar:
+No hay servidor que arrancar ni URL interna que configurar en el teléfono.
+
+5. Verificar el APK que se va a instalar:
 
 ```powershell
 adb devices
 adb install -r "C:\Users\juako\Desktop\Svolt\Codigo\entrega\Svolt-Asistencia.apk"
 ```
 
-9. Abrir la app una vez y dejarla en la pantalla de login. Así se comprueba que arranca y que no hay un error de instalación.
+6. Abrir la app una vez y dejarla en la pantalla de login. Así se comprueba que arranca y que no hay un error de instalación.
 
 ### 2.3 Revisión del teléfono
 
@@ -113,11 +85,11 @@ adb install -r "C:\Users\juako\Desktop\Svolt\Codigo\entrega\Svolt-Asistencia.apk
 
 ### 2.5 Plan B
 
-- Si el teléfono no conecta a la IP del PC, usar `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
+- Si Render está dormido o la primera petición tarda, esperar unos segundos y recargar. La demo local no depende de Render.
 - Si no hay baliza, mostrar la pantalla de Asistencia con el aviso de baliza no encontrada y explicar la regla. Para la marca pendiente, usar una marca registrada antes de la exposición o el respaldo en capturas.
 - Si no hay internet, mostrar el clima con error y explicar que el resto de la app sigue funcionando con Room.
 - Si el proyector falla, usar el PDF de este guion y las capturas de la entrega.
-- Si el backend no arranca, usar la demo local y dejar la sincronización como demostración explicada, no como promesa en vivo.
+- Si Render no responde, usar la demo local y dejar la sincronización como demostración explicada, no como promesa en vivo.
 
 ## 3. Reparto y tiempos
 
@@ -141,7 +113,7 @@ La idea es que los tres hablen, que la demo ocurra en el medio y que el cierre n
 
 El problema que elegimos es simple: en una obra o faena la asistencia se anota en papel, en planillas o en un grupo de mensajes. Eso permite errores, marcas duplicadas y discusiones sobre quién llegó y a qué hora. Nuestra solución registra la entrada y la salida desde el teléfono, con ubicación GPS y una baliza Bluetooth cerca del punto de marcaje. La marca solo se guarda si el trabajador está dentro del radio de la faena y si la baliza está presente.
 
-La decisión más importante de esta versión es que la app funciona sin backend. Los usuarios, la faena y las marcas viven primero en Room, dentro del teléfono. El backend Spring Boot queda como un destino opcional de sincronización. Eso permite abrir la app en terreno, sin señal, y no perder la marca. La app tiene cuatro roles: administrador, supervisor, capataz y obrero. El administrador administra usuarios locales, el capataz ve su cuadrilla, el supervisor consulta el panel y el reporte, y el obrero marca su asistencia y solicita horas extra. El clima se obtiene de Open-Meteo."
+La decisión más importante de esta versión es que la app funciona sin backend. Los usuarios, la faena y las marcas viven primero en Room, dentro del teléfono. El backend Spring Boot queda como un destino de sincronización ya publicado en Render. Eso permite abrir la app en terreno, sin señal, y no perder la marca. La app tiene tres roles: administrador, capataz y obrero. El administrador es el único que administra Usuarios y cambia la faena; el capataz ve Mi cuadrilla, Panel de faena y Registro del mes; el obrero marca su asistencia y solicita horas extra. El clima se obtiene de Open-Meteo."
 
 ### 4.2 App y recorrido, Julián, 1:30 a 3:30
 
@@ -149,7 +121,7 @@ La decisión más importante de esta versión es que la app funciona sin backend
 
 El login no llama al backend. La app busca el correo en la tabla local de usuarios, compara la contraseña con un hash PBKDF2 y sal, revisa que la cuenta esté activa y guarda la sesión en SharedPreferences. En la pantalla aparecen tres cuentas de demostración: administrador, capataz y obrero. Al tocar una, se completa el formulario. Si se cierra la app y se vuelve a abrir, la sesión se restaura.
 
-En Inicio el trabajador ve su jornada de hoy, la faena actual, la entrada, la salida y el estado de sincronización. En Asistencia se piden los permisos, se lee el GPS, se busca la baliza y se muestra la distancia al centro de la faena. Si el trabajador está fuera del radio, el botón queda bloqueado y aparece un mensaje con los metros de distancia. En Historial se ven las marcas guardadas en el teléfono, con filtros por entrada y salida. En Gestión cada rol ve sus tarjetas: el obrero ve Horas extra; el capataz ve Panel y Mi cuadrilla; el administrador ve Panel, Faena, Usuarios, Registro del mes y Horas extra; el supervisor ve Panel, Registro, Usuarios en modo lectura y Mi perfil.
+En Inicio el trabajador ve su jornada de hoy, la faena actual, la entrada, la salida y el estado de sincronización. En Asistencia se piden los permisos, se lee el GPS, se busca la baliza y se muestra la distancia al centro de la faena. Si el trabajador está fuera del radio, el botón queda bloqueado y aparece un mensaje con los metros de distancia. En Historial se ven las marcas guardadas en el teléfono, con filtros por entrada y salida. En Gestión cada rol ve sus tarjetas: el obrero ve Horas extra; el capataz ve Mi cuadrilla, Panel de faena y Registro del mes; el administrador ve Usuarios, Panel de faena, Faena, Registro del mes y Horas extra. Mi perfil está disponible para todos.
 
 El diseño es azul y blanco, con tarjetas, estados y mensajes claros. La app funciona en Android desde la versión 7.0."
 
@@ -181,19 +153,19 @@ Si en este equipo no hay baliza, muestro el botón bloqueado y explico la regla.
 
 ### 4.5 Backend de sincronización, Swagger y seguridad, Joaquín, 8:30 a 11:00
 
-"El backend es un microservicio Spring Boot 3.5.7 con Java 17, JdbcTemplate y SQLite. Corre en el puerto 8080 y ya no autentica usuarios. Su única responsabilidad es recibir datos de sincronización.
+"El backend es un microservicio Spring Boot 3.5.7 con Java 17, JdbcTemplate y SQLite. Está publicado en Render en `https://smartvolt-api-joaquin.onrender.com/` y ya no autentica usuarios. Su única responsabilidad es recibir datos de sincronización.
 
-Las rutas son once: `GET /api/health`, `GET /api/faenas/{siteId}`, `GET /api/usuarios`, `GET /api/asistencias`, `GET /api/solicitudes`, `GET /api/intentos`, `POST /api/sync/usuarios`, `POST /api/sync/marcas`, `POST /api/sync/solicitudes`, `POST /api/sync/intentos` y `PUT /api/sync/faena`. No hay login, autenticación remota ni token. La app no pide credenciales al servidor para entrar. El backend sí guarda una tabla `usuarios` con perfiles saneados para que la lista se vea en el navegador: id, nombre, correo, rol, faena, capataz, activo, creadoMillis y fechaCreacion. No tiene claves, hashes ni PIN; esos datos se quedan en el teléfono. Al inicio muestra tres perfiles demo y, después de que el teléfono sincroniza, cuatro o cinco, incluido el usuario creado en la app. Si en los registros aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render o Docker, no la app.
+Las rutas son once: `GET /api/health`, `GET /api/faenas/{siteId}`, `GET /api/usuarios`, `GET /api/asistencias`, `GET /api/solicitudes`, `GET /api/intentos`, `POST /api/sync/usuarios`, `POST /api/sync/marcas`, `POST /api/sync/solicitudes`, `POST /api/sync/intentos` y `PUT /api/sync/faena`. No hay login, autenticación remota ni token. La app no pide credenciales al servidor para entrar. El backend sí guarda una tabla `usuarios` con perfiles saneados para que la lista se vea en el navegador: id, nombre, correo, rol, faena, capataz, activo, creadoMillis y fechaCreacion. No tiene claves, hashes ni PIN; esos datos se quedan en el teléfono. Al inicio muestra tres perfiles demo y, después de que el teléfono sincroniza, cuatro o cinco, incluido el usuario creado en la app. Si en los registros aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render, no la app. Si Render está dormido, la primera petición tarda unos segundos.
 
 Los lotes de usuarios, marcas, intentos y solicitudes son idempotentes por identificador. Si WorkManager reenvía un lote porque no alcanzó a confirmar la respuesta, el backend no duplica la fila. La app envía primero los usuarios y después las marcas, los intentos y las solicitudes. `PUT /api/sync/faena` guarda la faena local y responde con la versión aceptada. La base del backend es SQLite y se puede borrar sin afectar los datos del teléfono.
 
-Swagger está disponible en `http://localhost:8080/swagger-ui/index.html` y el contrato JSON en `http://localhost:8080/v3/api-docs`. Desde Swagger se pueden probar las rutas sin Authorize, porque el backend no pide token. En Render, las listas se abren directamente en `https://smartvolt-api-joaquin.onrender.com/api/usuarios`, `/api/asistencias`, `/api/solicitudes` y `/api/intentos`. La decisión tiene un costo: en un entorno real habría que agregar una clave de sincronización, mTLS o alguna firma. Para la demo académica se acepta esa simplificación y se dice en voz alta.
+Swagger está disponible en `https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html` y el contrato JSON en `https://smartvolt-api-joaquin.onrender.com/v3/api-docs`. Desde Swagger se pueden probar las rutas sin Authorize, porque el backend no pide token. Las listas se abren directamente en `https://smartvolt-api-joaquin.onrender.com/api/usuarios`, `/api/asistencias`, `/api/solicitudes` y `/api/intentos`. La decisión tiene un costo: en un entorno real habría que agregar una clave de sincronización, mTLS o alguna firma. Para la demo académica se acepta esa simplificación y se dice en voz alta.
 
-Lo que sí conserva la app es el control local: PBKDF2 con sal para las claves, cuentas activas o desactivadas, roles ADMIN, SUPERVISOR, CAPATAZ y OBRERO, y sesión persistida en SharedPreferences. Lo que no hay es autenticación del backend ni validación del trabajador en el servidor. El servidor confía en el lote que envía el teléfono."
+Lo que sí conserva la app es el control local: PBKDF2 con sal para las claves, cuentas activas o desactivadas, roles ADMIN, CAPATAZ y OBRERO, y sesión persistida en SharedPreferences. Lo que no hay es autenticación del backend ni validación del trabajador en el servidor. El servidor confía en el lote que envía el teléfono."
 
 ### 4.6 Registro mensual, CSV, PDF y pruebas, Valentina, 11:00 a 13:00
 
-"El administrador abre Gestión y entra a Registro del mes. El selector permite moverse entre meses, sin meses futuros. El reporte suma la asistencia y las horas extra aprobadas, muestra los días, las horas, las solicitudes pendientes y los trabajadores con una entrada sin salida. Las horas de una entrada sin salida no se suman hasta completar la jornada. Todo se calcula desde Room, no desde el backend.
+"El administrador o el capataz abren Gestión y entran a Registro del mes. El selector permite moverse entre meses, sin meses futuros. El reporte suma la asistencia y las horas extra aprobadas, muestra los días, las horas, las solicitudes pendientes y los trabajadores con una entrada sin salida. Las horas de una entrada sin salida no se suman hasta completar la jornada. Todo se calcula desde Room, no desde el backend.
 
 El reporte se puede exportar en CSV y en PDF. El CSV usa punto y coma, coma decimal, BOM para Excel y una fila de totales. El PDF es A4, con encabezado, resumen, tabla por trabajador y por día, totales y número de página. La app usa el selector de archivos de Android, así que no pide permisos de almacenamiento.
 
@@ -203,9 +175,9 @@ No hay un reporte de cobertura fresco de esta versión, así que no voy a dar un
 
 ### 4.7 Limitaciones y cierre, Joaquín, 13:00 a 15:00
 
-"Para cerrar, lo que funciona hoy: app sin backend, login local con tres cuentas, cuatro roles, administración local de usuarios, faena, asistencia con GPS, geocerca y baliza, detección de ubicación simulada, notificaciones, horas extra, historial, panel, reporte, CSV, PDF, clima y sincronización opcional con WorkManager.
+"Para cerrar, lo que funciona hoy: app sin backend, login local con tres cuentas, tres roles, administración local de usuarios, faena, asistencia con GPS, geocerca y baliza, detección de ubicación simulada, notificaciones, horas extra, historial, panel, reporte, CSV, PDF, clima y sincronización opcional con WorkManager.
 
-Lo que falta o está limitado: el backend de sincronización no tiene autenticación, por decisión de alcance; la app confía en la hora, la ubicación y la baliza que reporta el teléfono; la recuperación de clave es local y no envía correo; La migración 2 a 3 conserva los datos locales; una base anterior a la versión 2 se recrea y vuelve a cargar la semilla; no se probó en un teléfono físico en esta pasada; Docker no se pudo levantar porque no estaba instalado; el despliegue en Render queda para Manual Deploy del usuario; y la sincronización necesita que el teléfono alcance la URL del backend. Lo importante es que las claves nunca salen del teléfono: el backend solo recibe perfiles saneados.
+Lo que falta o está limitado: el backend de sincronización no tiene autenticación, por decisión de alcance; la app confía en la hora, la ubicación y la baliza que reporta el teléfono; la recuperación de clave es local y no envía correo; la migración 2 a 3 conserva los datos locales; una base anterior a la versión 2 se recrea y vuelve a cargar la semilla; no se probó en un teléfono físico en esta pasada; Docker queda como alternativa opcional y no se levantó en este entorno; Render puede tardar en despertar; y la sincronización necesita que el teléfono alcance la URL del backend. Lo importante es que las claves nunca salen del teléfono: el backend solo recibe perfiles saneados.
 
 Lo que aprendimos: separar la app del backend, tratar Room como fuente principal y no como caché, usar WorkManager para no perder marcas cuando no hay red, tratar la geocerca como una regla y no como un aviso, y documentar lo que no está terminado. Svolt no es un producto comercial; es una demo académica que resuelve el flujo principal y deja claro qué haría falta para producción.
 
@@ -272,51 +244,29 @@ Si no hay baliza, el botón queda bloqueado. En ese caso, mostrar la marca pendi
 5. Volver al administrador y aprobar o rechazar.
 6. Mostrar el estado en la cuenta del obrero.
 
-## 6. Demo opcional con backend de sincronización
+## 6. Demo opcional con backend de Render
 
-### 6.1 Levantar el backend
+### 6.1 Despertar Render
 
-1. Abrir una terminal en `C:\Users\juako\Desktop\Svolt\Codigo\entrega`.
-2. Ejecutar:
-
-```bat
-run-backend.bat
-```
-
-3. Esperar el mensaje del puerto 8080.
-4. En otra terminal, comprobar:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/api/health
-```
-
-Debe responder `status: ok`.
-
-### 6.2 Conectar el teléfono
-
-Por USB:
-
-```powershell
-adb reverse tcp:8080 tcp:8080
-```
-
-En la app, abrir Servidor y escribir:
+1. Abrir en el navegador:
 
 ```text
-http://127.0.0.1:8080/
+https://smartvolt-api-joaquin.onrender.com/api/health
 ```
 
-Por Wi-Fi, usar la IPv4 del PC:
+2. Si la respuesta tarda, esperar unos segundos: la instancia gratuita puede estar dormida.
+3. Confirmar que responde `{"status":"ok"}`.
+4. No hay servidor que arrancar ni URL que configurar en la app: el APK release ya apunta a Render.
 
-```text
-http://192.168.1.36:8080/
-```
+### 6.2 Abrir las listas
 
-Tocar Probar. Debe aparecer `Conexión OK`. Tocar Guardar.
+1. Abrir `https://smartvolt-api-joaquin.onrender.com/api/usuarios`.
+2. Abrir `/api/asistencias`, `/api/solicitudes` y `/api/intentos`.
+3. Explicar que las listas muestran perfiles saneados, sin claves.
 
 ### 6.3 Mostrar Swagger
 
-1. Abrir `http://localhost:8080/swagger-ui/index.html`.
+1. Abrir `https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html`.
 2. Mostrar las once rutas, incluidas `/api/usuarios`, `/api/asistencias`, `/api/solicitudes` y `/api/intentos`.
 3. Explicar que no hay Authorize porque el backend no pide token.
 4. Ejecutar `GET /api/health` desde Swagger.
@@ -332,16 +282,16 @@ Tocar Probar. Debe aparecer `Conexión OK`. Tocar Guardar.
 5. Mostrar que la marca pasó de `PENDIENTE` a `SINCRONIZADA` y que `/api/intentos` muestra los intentos fallidos con su motivo.
 6. Si se quiere demostrar idempotencia, enviar el mismo lote otra vez desde Swagger y mostrar que no se duplica.
 
-Si la marca no pasa a sincronizada, revisar la URL, el health desde el navegador del teléfono y el firewall. No seguir intentando en vivo más de un minuto.
+Si la marca no pasa a sincronizada, revisar que el teléfono tenga internet y abrir `/api/health` en su navegador. Si Render estaba dormido, la primera petición puede tardar. No seguir intentando en vivo más de un minuto.
 
 ## 7. Instalación en otro PC y otro teléfono
 
 ### 7.1 Diferencia entre APK y backend
 
 - El APK es la app Android. Se instala en el teléfono y funciona sin backend.
-- El jar es el backend opcional de sincronización. Se ejecuta en el PC o en un servidor y no reemplaza al APK.
-- `run-backend.bat` arranca el jar con Java. No es necesario para la demo local.
-- Docker es una alternativa para el backend, no para la app.
+- El jar es el backend de sincronización. En esta entrega ya está publicado en Render y no reemplaza al APK.
+- No se levanta un servidor propio: la app release apunta a `https://smartvolt-api-joaquin.onrender.com/`.
+- Docker queda como alternativa opcional de despliegue, no para la app.
 
 ### 7.2 Instalación en otro PC
 
@@ -374,16 +324,14 @@ sdk.dir=C:\\Users\\TU_USUARIO\\AppData\\Local\\Android\\Sdk
 .\gradlew.bat assembleRelease -PsmartvoltApiUrl=https://smartvolt-api-joaquin.onrender.com/
 ```
 
-9. Probar el backend:
+9. Probar el backend publicado:
 
 ```powershell
 cd backend
 .\gradlew.bat test bootJar
-cd ..\entrega
-.\run-backend.bat
 ```
 
-10. Comprobar `http://localhost:8080/api/health` y abrir Swagger.
+10. Comprobar `https://smartvolt-api-joaquin.onrender.com/api/health` y abrir Swagger.
 
 ### 7.3 Instalación en otro teléfono
 
@@ -395,8 +343,8 @@ cd ..\entrega
 6. Activar el GPS.
 7. Para la baliza, encender un iBeacon o Eddystone en otro teléfono.
 8. Abrir Asistencia, verificar y marcar.
-9. Revisar Historial, Horas extra y, con el administrador, Registro del mes.
-10. Si se quiere sincronizar, conectar el teléfono al backend con `adb reverse` o con la IP del PC y configurar la URL en Servidor.
+9. Revisar Historial, Horas extra y, con el administrador o el capataz, Registro del mes.
+10. Si se quiere sincronizar, basta con que el teléfono tenga internet: la URL de Render ya está configurada en el release.
 
 ### 7.4 Las tres cuentas locales
 
@@ -410,35 +358,14 @@ Estas cuentas se crean en Room al abrir la app. No dependen del backend. El admi
 
 ### 7.5 Docker opcional
 
-Si el PC tiene Docker Desktop:
-
-```powershell
-cd SmartVolt-Asistencia
-docker compose up --build -d
-```
-
-Comprobar:
-
-```text
-http://localhost:8080/api/health
-http://localhost:8080/swagger-ui/index.html
-```
-
-Para detenerlo:
-
-```powershell
-docker compose down
-```
-
-Los archivos `backend/Dockerfile`, `docker-compose.yml` y `render.yaml` están en el repositorio. En este entorno no había Docker instalado, así que el contenedor no se pudo probar. La alternativa sin Docker es `run-backend.bat`.
+Docker queda solo como alternativa opcional de despliegue. Los archivos `backend/Dockerfile`, `docker-compose.yml` y `render.yaml` están en el repositorio, pero no se usa un contenedor local en esta entrega. El contenedor no se pudo probar en este entorno.
 
 ### 7.6 Problemas frecuentes
 
 - La app no inicia sesión: revisar que se use una de las cuentas locales. El backend no valida el login.
-- La sincronización queda pendiente: revisar la URL en Servidor, abrir `/api/health` en el navegador del teléfono y confirmar que el backend esté corriendo.
-- `Port 8080 was already in use`: cerrar el proceso que ocupa el puerto o cambiar el puerto al arrancar el jar.
-- Docker no está instalado: usar `run-backend.bat`.
-- El teléfono no ve el PC por Wi-Fi: usar `adb reverse tcp:8080 tcp:8080` y `http://127.0.0.1:8080/`.
+- La sincronización queda pendiente: revisar que el teléfono tenga internet y abrir `https://smartvolt-api-joaquin.onrender.com/api/health` en su navegador.
+- La primera petición a Render tarda: la instancia gratuita estaba dormida. Esperar unos segundos y recargar.
+- `/api/usuarios` muestra solo tres perfiles: el usuario creado en el teléfono todavía no se sincronizó.
 - Android rechaza la instalación por firma distinta: desinstalar la versión anterior y volver a instalar.
 
 ## 8. Preguntas probables y respuestas
@@ -501,7 +428,7 @@ En SharedPreferences, con el identificador del usuario. No hay token ni validaci
 
 #### ¿Cuántos roles hay?
 
-Cuatro: ADMIN, SUPERVISOR, CAPATAZ y OBRERO. Cada uno tiene pantallas y permisos distintos. El administrador crea y desactiva usuarios y restablece claves locales. El supervisor consulta el panel y el reporte en modo lectura.
+Tres: ADMIN, CAPATAZ y OBRERO. Cada uno tiene pantallas y permisos distintos. El administrador es el único que administra Usuarios y cambia la faena, y además restablece claves locales. El capataz ve Mi cuadrilla, Panel de faena y Registro del mes. El obrero marca y solicita horas extra.
 
 #### ¿Cómo crean un usuario?
 
@@ -527,7 +454,7 @@ Porque esta versión no tiene un reporte de cobertura fresco y no voy a afirmar 
 
 #### ¿Cómo se despliega?
 
-El backend se puede ejecutar con `run-backend.bat` o con Docker. La app se compila en release con la URL del servidor. Para la demo se usa el backend local porque es el que se puede controlar. El despliegue en Render queda para Manual Deploy del usuario. Docker no se probó en este entorno porque no estaba instalado.
+El backend ya está publicado en Render. La app se compila en release con la URL del servidor y no necesita un servidor propio. Si Render está dormido, la primera petición tarda unos segundos. Docker queda como alternativa opcional de despliegue y no se probó en este entorno.
 
 #### ¿Se probó en un teléfono físico?
 
@@ -565,12 +492,11 @@ Primero, probar en un teléfono físico y volver a medir la cobertura. Después,
 - [ ] Baliza encendida o plan B preparado.
 - [ ] Marca registrada y vista como `PENDIENTE`.
 - [ ] Historial y reporte abiertos.
-- [ ] Backend opcional probado con `run-backend.bat`.
+- [ ] Backend de Render despierto y probado.
 - [ ] `GET /api/health` responde `ok`.
 - [ ] Swagger abierto y once rutas visibles.
 - [ ] `GET /api/usuarios` muestra los tres perfiles demo sin claves y, tras sincronizar, cuatro o cinco.
 - [ ] `GET /api/intentos` muestra nombre, fecha, motivo y estado.
-- [ ] `adb reverse` o IP del PC configurada en Servidor.
 - [ ] Marca pasada a `SINCRONIZADA`.
 - [ ] Capturas de respaldo en el PDF.
 - [ ] Diapositivas o documento abierto.

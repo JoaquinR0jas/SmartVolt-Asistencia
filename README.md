@@ -2,7 +2,9 @@
 
 Aplicación Android de asistencia en terreno con geocerca, Bluetooth, horas extra y reporte mensual.
 
-La app funciona sin backend. Los usuarios, la faena, las marcas, los intentos fallidos y las solicitudes viven en Room dentro del teléfono. El backend Spring Boot es opcional y solo se usa para sincronizar.
+La app funciona sin backend. Los usuarios, la faena, las marcas, los intentos fallidos y las solicitudes viven en Room dentro del teléfono. El backend Spring Boot ya está publicado en Render y solo se usa para sincronizar.
+
+La app tiene tres roles: ADMIN, CAPATAZ y OBRERO. El administrador es el único que administra Usuarios y cambia la faena; el capataz ve Mi cuadrilla, Panel de faena y Registro del mes; el obrero marca su asistencia y solicita horas extra.
 
 ## Stack
 
@@ -23,13 +25,19 @@ La app arranca y permite iniciar sesión sin conexión. La base local se siembra
 
 También se crea la faena FAENA-DEMO-01, Faena Andes, con dirección, centro y radio de 300 metros. No se cargan marcas de ejemplo.
 
-Cada marca se guarda primero en Room con estado `PENDIENTE`. WorkManager intenta enviarla cuando hay red y el backend está configurado. Si no hay red, si el backend no responde o si la sincronización falla, la marca permanece en el teléfono.
+Cada marca se guarda primero en Room con estado `PENDIENTE`. WorkManager intenta enviarla cuando hay red. Si no hay red, si Render no responde o si la sincronización falla, la marca permanece en el teléfono.
 
 La administración de usuarios, el registro, la recuperación de clave y el perfil funcionan contra Room. El administrador puede crear, desactivar y restablecer la clave de un usuario local. La sesión guardada se revalida contra Room al abrir la app: si la cuenta fue desactivada o eliminada, la sesión se cierra.
 
 ## Backend de sincronización
 
-El backend no tiene login ni tokens. Sus rutas son:
+El backend ya está desplegado en Render:
+
+```text
+https://smartvolt-api-joaquin.onrender.com/
+```
+
+No tiene login ni tokens. Sus rutas son:
 
 ```text
 GET  /api/health
@@ -55,7 +63,7 @@ Un usuario creado desde el teléfono no aparece en el servidor hasta que WorkMan
 
 ### Ver datos desde el navegador
 
-Después de desplegar en Render:
+Las listas publicadas en Render son:
 
 ```text
 https://smartvolt-api-joaquin.onrender.com/api/usuarios
@@ -66,72 +74,29 @@ https://smartvolt-api-joaquin.onrender.com/api/intentos
 
 `/api/usuarios` aparece con los tres perfiles demo (`ADM-001`, `CAP-001`, `OBR-001`) aunque la app todavía no haya sincronizado. Las marcas, las solicitudes y los intentos incluyen el nombre del trabajador y la fecha legible en hora de Chile. `/api/intentos` devuelve nombre, fecha de Chile, motivo y estado, sin claves.
 
-Si en los registros del servidor aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render o de Docker, no la app. La app no consulta la salud en un bucle.
+Si en los registros del servidor aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render, no la app. La app no consulta la salud en un bucle.
 
 Swagger:
 
 ```text
-http://localhost:8080/swagger-ui/index.html
+https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html
 ```
+
+Render puede dormir la instancia gratuita. Si la primera petición tarda, es normal: se despierta y las siguientes responden.
 
 ## Ejecutar
 
 ### Solo la app
 
-Instala `Svolt-Asistencia.apk` y entra con una de las tres cuentas. No necesitas backend.
+Instala `Svolt-Asistencia.apk` y entra con una de las tres cuentas. No necesitas backend ni configurar una URL. La app funciona offline y las marcas quedan pendientes hasta que haya red.
 
-### Backend con Java
+### Sincronizar con Render
 
-```bat
-cd entrega
-run-backend.bat
-```
+El APK release apunta por defecto a `https://smartvolt-api-joaquin.onrender.com/` y solo acepta HTTPS. La sincronización la ejecuta WorkManager cuando hay red. No hay servidor que arrancar ni pasos de red interna: Render ya está publicado.
 
-Comprueba:
+Swagger y las listas se abren directo en el navegador con las URLs de arriba. Si Swagger no responde de inmediato, espera unos segundos a que Render despierte.
 
-```text
-http://localhost:8080/api/health
-```
-
-### Backend con Docker
-
-```powershell
-docker compose up --build -d
-```
-
-Si el puerto 8080 ya está ocupado, elige otro sin tocar el contenedor:
-
-```powershell
-$env:SMARTVOLT_API_PORT="8081"
-docker compose up --build -d
-```
-
-Los archivos `backend/Dockerfile`, `docker-compose.yml` y `render.yaml` están incluidos. La alternativa sin Docker es `run-backend.bat`.
-
-### Conectar la app con el backend
-
-El APK release apunta por defecto a `https://smartvolt-api-joaquin.onrender.com/` y solo acepta HTTPS. No permite `http://IP_DEL_PC:8080/`.
-
-Para usar un backend local por HTTP se compila un APK debug. Con el teléfono por USB:
-
-```powershell
-adb reverse tcp:8080 tcp:8080
-gradlew.bat assembleDebug -PsmartvoltApiUrl=http://127.0.0.1:8080/
-```
-
-En el login abre `Servidor` y usa:
-
-```text
-http://127.0.0.1:8080/
-```
-
-Por Wi-Fi usa la IPv4 del PC y el mismo build debug:
-
-```text
-http://192.168.1.36:8080/
-```
-
-La URL es solo para sincronizar. El login sigue siendo local. Si el release rechaza una URL HTTP, no es un error: el manifiesto release tiene `usesCleartextTraffic=false`.
+Docker queda solo como alternativa opcional de despliegue: el repositorio incluye `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`, pero no es la forma de uso de esta entrega.
 
 ## Compilar
 
@@ -154,7 +119,8 @@ El APK release queda en `app\build\outputs\apk\release\app-release.apk` y el jar
 Artefactos finales de esta entrega:
 
 - APK release: 13.841.439 bytes, firmado con esquema V2, certificado `CN=SmartVolt`.
-- Jar: 40.867.705 bytes.
+- Jar: 40.867.689 bytes.
+- Commit de código: `c44282a`. El commit de documentación todavía no existe.
 - El APK release solo acepta HTTPS y apunta a Render por defecto.
 
 Las copias incluidas en `entrega/` pueden variar en pocos bytes si no se reemplazaron después de la última compilación.
@@ -222,8 +188,8 @@ Backend:
 ## Limitaciones
 
 - No se probó en un teléfono físico en esta pasada.
-- No se probó el contenedor Docker porque Docker no estaba instalado en el entorno.
-- El despliegue en Render se hace con Manual Deploy. La instancia pública debe redesplegarse para publicar esta versión.
+- Docker queda como alternativa opcional de despliegue; el contenedor no se probó en este entorno.
+- El backend está publicado en Render y puede tardar en despertar si la instancia gratuita está dormida.
 - La sincronización requiere una URL accesible desde el teléfono.
 - La migración 2 a 3 conserva los datos. Una base anterior a la versión 2 se recrea y vuelve a cargar la semilla.
 - No hay resolución de conflictos si dos dispositivos editan la misma faena al mismo tiempo.

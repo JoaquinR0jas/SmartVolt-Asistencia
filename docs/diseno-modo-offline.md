@@ -202,7 +202,7 @@ La base del backend se conserva. Las tablas de usuarios del backend pueden queda
 
 ## Pruebas
 
-Se mantiene el alcance reducido de 20 pruebas:
+Se mantiene el alcance de 56 pruebas: 26 de app y 30 de backend.
 
 - 12 de app: geocerca, reporte, semilla local, login local y sincronización pendiente.
 - 8 de backend: health, faena, lote de marcas, lote de solicitudes, idempotencia y errores.

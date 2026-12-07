@@ -8,13 +8,14 @@ Joaquín Rojas, Julián Silva y Valentina Vargas.
 
 Svolt es una aplicación Android para registrar asistencia en faenas. Permite marcar entrada y salida con GPS y Bluetooth, respetar una geocerca, pedir horas extra, revisar la cuadrilla y exportar el reporte mensual en CSV y PDF.
 
-La aplicación funciona sin backend. Los usuarios, la faena, las marcas, los intentos fallidos y las solicitudes se guardan en Room dentro del teléfono. El backend Spring Boot es opcional y sirve para sincronizar.
+La aplicación funciona sin backend. Los usuarios, la faena, las marcas, los intentos fallidos y las solicitudes se guardan en Room dentro del teléfono. El backend Spring Boot ya está publicado en Render y sirve para sincronizar.
 
 ## Roles
 
-- Administrador: usuarios locales, faena, horas extra y reporte.
-- Supervisor: revisa la faena y el reporte en modo lectura.
-- Capataz: revisa su cuadrilla y las marcas.
+Hay tres roles:
+
+- Administrador: es el único que administra Usuarios y cambia la faena. También ve Panel de faena, Registro del mes y Horas extra.
+- Capataz: ve Mi cuadrilla, Panel de faena y Registro del mes.
 - Obrero: registra asistencia y solicita horas extra.
 
 ## Cuentas locales
@@ -36,14 +37,14 @@ El administrador puede crear otros usuarios desde la pantalla Usuarios. Esos usu
 - Las claves se guardan con PBKDF2 y sal aleatoria.
 - La sesión se guarda en SharedPreferences y se revalida contra Room al abrir la app.
 - Las marcas, los intentos y las solicitudes nacen con estado `PENDIENTE`.
-- WorkManager envía los lotes cuando hay red y el backend está configurado.
-- Si no hay backend o la sincronización falla, los datos quedan en el teléfono.
+- WorkManager envía los lotes cuando hay red.
+- Si no hay red o la sincronización falla, los datos quedan en el teléfono.
 
 La migración 2 a 3 conserva los datos locales y solo agrega la tabla de intentos. Una base anterior a la versión 2 se recrea y vuelve a cargar la semilla.
 
-## Backend
+## Backend en Render
 
-El backend ya no autentica usuarios. Solo sincroniza.
+El backend ya está publicado en Render y no autentica usuarios. Solo sincroniza.
 
 Rutas:
 
@@ -79,10 +80,10 @@ https://smartvolt-api-joaquin.onrender.com/api/intentos
 Swagger:
 
 ```text
-http://localhost:8080/swagger-ui/index.html
+https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html
 ```
 
-Los `GET /api/health` cada 5 segundos son el healthcheck de Render o Docker, no la app.
+Los `GET /api/health` cada 5 segundos son el healthcheck de Render, no la app. Si Render está dormido, la primera petición tarda unos segundos.
 
 ## Cómo ejecutar
 
@@ -92,34 +93,11 @@ Sin backend:
 2. Inicia sesión con una cuenta local.
 3. Usa la app normalmente.
 
-Con backend:
+Con Render:
 
-```bat
-cd entrega
-run-backend.bat
-```
+El APK release solo acepta HTTPS y apunta por defecto a `https://smartvolt-api-joaquin.onrender.com/`. La sincronización la ejecuta WorkManager cuando hay red. No hay pasos de servidor propio ni configuración de red interna.
 
-Comprueba `http://localhost:8080/api/health`.
-
-Para conectar el teléfono por USB con backend local por HTTP, usa un APK debug:
-
-```powershell
-adb reverse tcp:8080 tcp:8080
-gradlew.bat assembleDebug -PsmartvoltApiUrl=http://127.0.0.1:8080/
-adb install -r app\build\outputs\apk\debug\app-debug.apk
-```
-
-En la app abre `Servidor` y usa `http://127.0.0.1:8080/`.
-
-Para conectar por Wi-Fi usa la IPv4 del PC, por ejemplo `http://192.168.1.36:8080/`, también con APK debug.
-
-El APK release solo acepta HTTPS y apunta por defecto a `https://smartvolt-api-joaquin.onrender.com/`. No acepta `http://IP_DEL_PC:8080/`.
-
-Con Docker:
-
-```powershell
-docker compose up --build -d
-```
+Docker queda solo como alternativa opcional de despliegue. El repositorio incluye `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`, pero no se usa un contenedor local en esta entrega.
 
 ## Funcionalidades
 
@@ -191,14 +169,13 @@ gradlew.bat clean test bootJar
 ```
 
 - APK final: `app\build\outputs\apk\release\app-release.apk` (13.841.439 bytes), firmado V2, certificado `CN=SmartVolt`.
-- Jar final: `backend\build\libs\smartvolt-api.jar` (40.867.705 bytes).
-- La copia en `entrega` puede variar en pocos bytes si no se reemplazó después de la última compilación.
+- Jar final: `backend\build\libs\smartvolt-api.jar` (40.867.689 bytes).
+- Commit de código: `c44282a`. El commit de documentación todavía no existe.
 
 ## Archivos de la entrega
 
 - `Svolt-Asistencia.apk`: aplicación firmada, release solo HTTPS.
 - `smartvolt-api.jar`: backend de sincronización.
-- `run-backend.bat`: arranque con Java.
 - `keystore.properties` y `smartvolt-release.jks`: firma de demostración.
 - `README-EJECUCION.md`: pasos para otro PC y teléfono.
 - `Svolt-Guion-Exposicion.docx` y `.pdf`: guion de exposición.
@@ -206,8 +183,8 @@ gradlew.bat clean test bootJar
 ## Limitaciones
 
 - No se probó en teléfono físico en esta pasada.
-- Docker no estaba instalado en el entorno; los archivos Docker están validados, pero el contenedor no se levantó aquí.
-- Render se despliega con Manual Deploy. La instancia pública debe redesplegarse para publicar esta versión.
+- Docker queda como alternativa opcional; el contenedor no se levantó en este entorno.
+- El backend está publicado en Render y puede tardar en despertar si la instancia gratuita está dormida.
 - La sincronización necesita que el teléfono alcance la URL del backend.
 - No hay resolución de conflictos si dos dispositivos editan la misma faena al mismo tiempo.
 - El backend no autentica usuarios ni valida la identidad del trabajador.

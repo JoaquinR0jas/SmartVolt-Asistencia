@@ -19,7 +19,7 @@
 - `app/src/main/java/cl/smartvolt/asistencia/viewmodel/`: Login, Usuarios, Registro, Recuperar, Perfil y los ViewModels existentes adaptados al repositorio local.
 - `backend/src/main/java/cl/smartvolt/api/controlador/`: `SaludControlador`, `FaenaControlador`, `SincronizacionControlador`.
 - `backend/src/main/java/cl/smartvolt/api/servicio/`: `FaenaServicio`, `SincronizacionServicio`.
-- `backend/src/test/java/cl/smartvolt/api/ApiTest.java`: 8 pruebas.
+- `backend/src/test/java/cl/smartvolt/api/ApiTest.java`: 30 pruebas.
 - `app/src/test/java/cl/smartvolt/asistencia/`: `GeocercaTest`, `ReporteMensualTest`, `SemillaLocalTest`, `LoginLocalTest`, `SincronizacionPendienteTest`.
 
 ### Task 1: Modelo local y semilla
@@ -169,7 +169,7 @@ El cuerpo de marcas es una lista de asistencias con `id`, `workerId`, `siteId`, 
 - [ ] **Step 3: Probar salud, faena, lote, idempotencia y error**
 
 Run: `.\backend\gradlew.bat test --no-daemon`
-Expected: 8 pruebas PASS.
+Expected: 30 pruebas PASS.
 
 - [ ] **Step 4: Commit**
 
@@ -203,7 +203,7 @@ Expected: BUILD SUCCESSFUL. Commit `feat: adapta pantallas al modo offline`.
 
 **Files:**
 - Modify: `README.md`, `docs/diseno-modo-offline.md`, `docs/api-rest.md`, `entrega/README-EJECUCION.md`
-- Modify: `entrega/README-EXAMEN.md`, `entrega/run-backend.bat`
+- Modify: `entrega/README-EXAMEN.md`, `entrega/README-EJECUCION.md`
 - Build: `app/build/outputs/apk/release/app-release.apk`, `backend/build/libs/smartvolt-api.jar`
 
 - [ ] **Step 1: Ejecutar pruebas**
@@ -213,7 +213,7 @@ Expected: BUILD SUCCESSFUL. Commit `feat: adapta pantallas al modo offline`.
 .\backend\gradlew.bat clean test bootJar --no-daemon
 ```
 
-Expected: 12 pruebas de app y 8 de backend, 0 fallos.
+Expected: 26 pruebas de app y 30 de backend, 0 fallos.
 
 - [ ] **Step 2: Probar sin backend**
 
@@ -221,7 +221,7 @@ Desinstalar la app, instalar el APK, abrir sin red, iniciar sesión con las tres
 
 - [ ] **Step 3: Actualizar documentación y entrega**
 
-Documentar que las cuentas y la faena se siembran en Room, que no hay marcas de ejemplo, que el backend es opcional y que `run-backend.bat` solo sirve para sincronizar. Actualizar tamaños del APK y del jar.
+Documentar que las cuentas y la faena se siembran en Room, que no hay marcas de ejemplo y que el backend ya está publicado en Render solo para sincronizar. Actualizar tamaños del APK y del jar.
 
 - [ ] **Step 4: Commit y push**
 
@@ -238,5 +238,5 @@ git push origin main
 - Las marcas y solicitudes se guardan localmente y quedan pendientes hasta sincronizar.
 - El backend responde salud, faena y lotes sin login ni token.
 - La app conserva roles, geocerca, BLE, horas extra, reporte, CSV, PDF y clima.
-- Las 12 pruebas de app y las 8 de backend pasan.
+- Las 26 pruebas de app y las 30 de backend pasan.
 - El APK y el jar se actualizan y se publican en el repositorio.

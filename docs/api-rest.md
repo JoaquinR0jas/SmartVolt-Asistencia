@@ -1,16 +1,16 @@
 # API de sincronización Svolt
 
-El backend es opcional. La app funciona sin él y guarda todo en Room.
+El backend está publicado en Render y es opcional para usar la app. La app funciona sin él y guarda todo en Room.
 
 La app Android sigue siendo la fuente de verdad: el login, las cuentas y las claves viven solo en el teléfono. El backend recibe y muestra perfiles saneados para que la lista se pueda revisar en el navegador y para resolver el nombre del trabajador en las marcas, las solicitudes y los intentos.
 
 Las claves nunca salen del teléfono. En Room se guarda un hash PBKDF2 con sal. El backend no tiene columnas `clave`, `claveHash` ni `pin`, y aunque un cliente intente enviarlas en el JSON, se ignoran. No hay login remoto ni token.
 
-Este documento describe el contrato del código de `main`. La instancia pública de Render debe redesplegarse con Manual Deploy para publicar esta versión.
+Este documento describe el contrato del código de `main` en el commit `c44282a`. El commit de documentación todavía no existe. La instancia de Render ya está publicada.
 
 ## URLs públicas
 
-Después del despliegue en Render:
+El backend ya está desplegado en Render:
 
 ```text
 https://smartvolt-api-joaquin.onrender.com/api/health
@@ -21,7 +21,7 @@ https://smartvolt-api-joaquin.onrender.com/api/intentos
 https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html
 ```
 
-En local cambia el dominio por `http://localhost:8080`.
+Si Render está dormido, la primera petición tarda unos segundos en responder.
 
 ## Rutas
 
@@ -43,7 +43,7 @@ Los filtros `siteId` y `workerId` son opcionales y se pueden combinar en las vis
 
 Las vistas aceptan `limit` entre 1 y 1000. Si se omite, el valor por defecto es 500. Un `limit` fuera de rango responde 400.
 
-Si en los registros aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render o de Docker. No es la app.
+Si en los registros aparece un `GET /api/health` cada 5 segundos, es el healthcheck de Render. No es la app.
 
 ## GET /api/health
 
@@ -53,7 +53,7 @@ Respuesta fija:
 {"status":"ok"}
 ```
 
-No consulta la base ni valida usuarios. Sirve para el healthcheck del contenedor y de Render.
+No consulta la base ni valida usuarios. Sirve para el healthcheck de Render.
 
 ## GET /api/faenas/{siteId}
 
@@ -156,7 +156,7 @@ Respuesta:
 {"recibidas": 1}
 ```
 
-`rol` acepta `ADMIN`, `SUPERVISOR`, `CAPATAZ` u `OBRERO`. El correo debe tener formato válido y no se aceptan ids repetidos dentro del mismo lote. Si el cuerpo incluye `clave`, `claveHash` o `pin`, esos campos no se guardan ni se devuelven. Si `creadoMillis` llega en 0, el backend usa la hora actual.
+`rol` acepta `ADMIN`, `CAPATAZ` u `OBRERO`. El correo debe tener formato válido y no se aceptan ids repetidos dentro del mismo lote. Si el cuerpo incluye `clave`, `claveHash` o `pin`, esos campos no se guardan ni se devuelven. Si `creadoMillis` llega en 0, el backend usa la hora actual.
 
 ## GET /api/asistencias
 
@@ -445,7 +445,7 @@ Lo que hay:
 
 - Claves locales con PBKDF2 y sal en Room.
 - Sesión revalidada contra Room al abrir la app.
-- Roles `ADMIN`, `SUPERVISOR`, `CAPATAZ` y `OBRERO`.
+- Roles `ADMIN`, `CAPATAZ` y `OBRERO`.
 - Backend sin columnas de clave, hash o PIN.
 - SQL parametrizado.
 - Validación de cuerpos y límites.
@@ -464,27 +464,16 @@ Para producción habría que agregar autenticación de servicio o una clave de s
 ## Swagger
 
 ```text
-http://localhost:8080/swagger-ui/index.html
-http://localhost:8080/v3/api-docs
-```
-
-En Render:
-
-```text
 https://smartvolt-api-joaquin.onrender.com/swagger-ui/index.html
+https://smartvolt-api-joaquin.onrender.com/v3/api-docs
 ```
+
+No hay botón Authorize porque el backend no pide token.
 
 ## Ejecutar
 
-```bat
-cd entrega
-run-backend.bat
-```
+El backend ya está publicado en Render. No se levanta un servidor propio para esta entrega: la app release apunta a `https://smartvolt-api-joaquin.onrender.com/` y sincroniza cuando hay red.
 
-Con Docker:
+Si Render está dormido, la primera petición tarda. Se puede abrir `/api/health` o Swagger para despertarlo antes de la demo.
 
-```powershell
-docker compose up --build -d
-```
-
-La base local está en `%TEMP%\smartvolt-sync.db` cuando se usa `run-backend.bat`. Con Docker, la ruta se configura con `SMARTVOLT_DB_PATH` y por defecto usa `/tmp/smartvolt.db`.
+Docker queda solo como alternativa opcional de despliegue. El repositorio incluye `backend/Dockerfile`, `docker-compose.yml` y `render.yaml`, pero no se usa un contenedor local en esta entrega.
