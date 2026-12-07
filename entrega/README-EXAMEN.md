@@ -48,12 +48,27 @@ Rutas:
 ```text
 GET  /api/health
 GET  /api/faenas/{siteId}
+GET  /api/usuarios
+POST /api/sync/usuarios
+GET  /api/asistencias
 POST /api/sync/marcas
+GET  /api/solicitudes
 POST /api/sync/solicitudes
 PUT  /api/sync/faena
 ```
 
-Los lotes son idempotentes. La base es SQLite y no contiene usuarios.
+Los lotes son idempotentes. La base es SQLite y tiene una tabla `usuarios` solo con perfiles
+saneados: id, nombre, correo, rol, faena, capataz, activo y creadoMillis. No guarda claves,
+hashes ni PIN; esos datos se quedan en Room. Al arrancar se siembran los tres perfiles demo
+(`ADM-001`, `CAP-001`, `OBR-001`).
+
+Vista desde el navegador:
+
+```text
+https://smartvolt-api-joaquin.onrender.com/api/usuarios
+https://smartvolt-api-joaquin.onrender.com/api/asistencias
+https://smartvolt-api-joaquin.onrender.com/api/solicitudes
+```
 
 Swagger:
 
@@ -112,24 +127,25 @@ docker compose up --build -d
 
 ## Pruebas
 
-12 pruebas de app:
+14 pruebas de app:
 
 - Geocerca.
 - Reporte mensual y CSV.
 - Semilla local.
 - Login local.
-- Sincronización pendiente.
+- Sincronización pendiente y orden usuarios → marcas.
+- DTO seguro de usuario sin claveHash.
 
-8 pruebas de backend:
+14 pruebas de backend:
 
 - Salud.
 - Faena.
-- Lote de marcas.
-- Idempotencia.
-- Lote de solicitudes.
+- Perfiles demo en `/api/usuarios` sin claves.
+- Sincronización e idempotencia de usuarios.
+- Lote de marcas y asistencias JSON con nombre y fecha.
+- Lote de solicitudes y solicitudes JSON con nombre y fecha.
 - Guardado de faena.
-- Error 400.
-- Faena no encontrada.
+- Error 400 y faena no encontrada.
 
 Comandos:
 
@@ -149,8 +165,8 @@ cd backend
 gradlew.bat clean test bootJar
 ```
 
-- APK: `app\build\outputs\apk\release\app-release.apk`
-- Jar: `backend\build\libs\smartvolt-api.jar`
+- APK: `app\build\outputs\apk\release\app-release.apk` (13.841.443 bytes).
+- Jar: `backend\build\libs\smartvolt-api.jar` (40.851.875 bytes).
 
 ## Archivos de la entrega
 
@@ -164,6 +180,8 @@ gradlew.bat clean test bootJar
 
 - No se probó en teléfono físico en esta pasada.
 - Docker no estaba instalado en el entorno; los archivos Docker están validados, pero el contenedor no se levantó aquí.
+- El despliegue en Render lo hace el usuario con **Manual Deploy**; esta pasada no despliega.
 - La sincronización necesita que el teléfono alcance la URL del backend.
 - La base Room usa migración destructiva en esta versión; al cambiar de esquema se pierden datos locales.
 - La recuperación de clave es local; no envía correos.
+- Las claves nunca salen del teléfono; el backend solo recibe perfiles saneados.

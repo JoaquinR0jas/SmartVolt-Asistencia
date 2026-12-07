@@ -8,6 +8,7 @@ import cl.smartvolt.asistencia.datos.local.SemillaLocal
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
+import cl.smartvolt.asistencia.modelo.UsuarioSaneado
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
@@ -62,6 +63,9 @@ class SincronizacionPendienteTest {
         assertEquals(0, resultado.pendientes)
         assertEquals(Asistencia.SYNCED, repositorio.ultimaAsistencia()?.syncState)
         assertEquals(1, api.marcasRecibidas)
+        // Los tres perfiles saneados viajan antes que las marcas.
+        assertEquals(3, api.usuariosRecibidos)
+        assertEquals("usuarios", api.orden.first())
     }
 
     @Test
@@ -113,8 +117,17 @@ class SincronizacionPendienteTest {
     private class ApiFalsa(var falla: Boolean = false) : ApiService {
         var marcasRecibidas = 0
         var solicitudesRecibidas = 0
+        var usuariosRecibidos = 0
+        val orden = mutableListOf<String>()
 
         override suspend fun salud(): EstadoSalud = EstadoSalud("ok")
+
+        override suspend fun sincronizarUsuarios(usuarios: List<UsuarioSaneado>): Recibidas {
+            if (falla) throw IOException("sin red")
+            orden.add("usuarios")
+            usuariosRecibidos += usuarios.size
+            return Recibidas(usuarios.size)
+        }
 
         override suspend fun obtenerFaena(siteId: String): Faena = Faena(
             siteId = siteId,
@@ -127,6 +140,7 @@ class SincronizacionPendienteTest {
 
         override suspend fun sincronizarMarcas(marcas: List<Asistencia>): Recibidas {
             if (falla) throw IOException("sin red")
+            orden.add("marcas")
             marcasRecibidas += marcas.size
             return Recibidas(marcas.size)
         }
@@ -135,6 +149,7 @@ class SincronizacionPendienteTest {
             solicitudes: List<SolicitudHoraExtra>
         ): Recibidas {
             if (falla) throw IOException("sin red")
+            orden.add("solicitudes")
             solicitudesRecibidas += solicitudes.size
             return Recibidas(solicitudes.size)
         }

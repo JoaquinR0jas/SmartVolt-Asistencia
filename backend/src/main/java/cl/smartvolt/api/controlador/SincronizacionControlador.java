@@ -13,7 +13,9 @@ import cl.smartvolt.api.dto.FaenaSolicitud;
 import cl.smartvolt.api.modelo.Asistencia;
 import cl.smartvolt.api.modelo.Faena;
 import cl.smartvolt.api.modelo.SolicitudHoraExtra;
+import cl.smartvolt.api.modelo.Usuario;
 import cl.smartvolt.api.servicio.SincronizacionServicio;
+import cl.smartvolt.api.servicio.UsuarioServicio;
 
 /**
  * Endpoints usados por la app para subir los datos guardados sin conexion.
@@ -24,9 +26,20 @@ import cl.smartvolt.api.servicio.SincronizacionServicio;
 public class SincronizacionControlador {
 
     private final SincronizacionServicio servicio;
+    private final UsuarioServicio usuarioServicio;
 
-    public SincronizacionControlador(SincronizacionServicio servicio) {
+    public SincronizacionControlador(SincronizacionServicio servicio, UsuarioServicio usuarioServicio) {
         this.servicio = servicio;
+        this.usuarioServicio = usuarioServicio;
+    }
+
+    /**
+     * POST /api/sync/usuarios: recibe perfiles saneados (sin claves) y hace
+     * upsert por id. Reenviar el mismo lote no duplica filas.
+     */
+    @PostMapping("/usuarios")
+    public Map<String, Integer> usuarios(@RequestBody List<Usuario> lote) {
+        return usuarioServicio.sincronizar(lote);
     }
 
     /**

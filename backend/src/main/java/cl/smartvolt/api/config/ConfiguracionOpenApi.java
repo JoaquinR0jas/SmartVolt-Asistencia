@@ -20,11 +20,13 @@ public class ConfiguracionOpenApi {
         return new OpenAPI()
                 .info(new Info()
                         .title("SmartVolt API")
-                        .version("2.0.0")
+                        .version("2.1.0")
                         .description("""
-                                Backend academico SmartVolt reducido a sincronizacion. \
-                                Entrega la faena y recibe los lotes de marcas y solicitudes \
-                                que la app guardo sin conexion. No hay login, tokens ni \
-                                usuarios remotos; todas las rutas son publicas."""));
+                                Backend academico SmartVolt de sincronizacion. Entrega la faena, \
+                                recibe los lotes de usuarios saneados, marcas y solicitudes, y \
+                                publica vistas JSON para revisar usuarios, asistencias y \
+                                solicitudes desde el navegador. No hay login, tokens ni claves: \
+                                la app sigue siendo la fuente de verdad y las claves nunca salen \
+                                del telefono."""));
     }
 }

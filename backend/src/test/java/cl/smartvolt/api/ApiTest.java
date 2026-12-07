@@ -50,6 +50,7 @@ class ApiTest {
     void limpiarBase() {
         jdbc.update("DELETE FROM asistencias");
         jdbc.update("DELETE FROM solicitudes_horas_extra");
+        jdbc.update("DELETE FROM usuarios WHERE id LIKE 'TEST-%'");
         jdbc.update("DELETE FROM faenas");
         jdbc.update("""
                 INSERT INTO faenas
@@ -204,6 +205,232 @@ class ApiTest {
         mockMvc.perform(get("/api/faenas/FAENA-QUE-NO-EXISTE"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("La faena no existe"));
+    }
+
+    @Test
+    void usuariosSembradosSonVisiblesSinClaves() throws Exception {
+        // El inicializador deja los tres perfiles demo al arrancar.
+        mockMvc.perform(get("/api/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("ADM-001"))
+                .andExpect(jsonPath("$[0].nombre").value("Joaquin Rojas"))
+                .andExpect(jsonPath("$[0].correo").value("joaq.rojasl@duocuc.cl"))
+                .andExpect(jsonPath("$[0].rol").value("ADMIN"))
+                .andExpect(jsonPath("$[0].faenaId").value(SITE))
+                .andExpect(jsonPath("$[0].activo").value(true))
+                .andExpect(jsonPath("$[0].creadoMillis").isNumber())
+                .andExpect(jsonPath("$[0].claveHash").doesNotExist())
+                .andExpect(jsonPath("$[0].clave").doesNotExist())
+                .andExpect(jsonPath("$[0].pin").doesNotExist());
+    }
+
+    @Test
+    void usuariosSyncGuardaPerfilesSaneadosSinClaves() throws Exception {
+        mockMvc.perform(post("/api/sync/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteUsuarios("TEST-U1", "TEST-U2")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(2));
+
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT nombre, correo, rol, faenaId, capatazId, activo, creadoMillis "
+                        + "FROM usuarios WHERE id = 'TEST-U1'");
+        Assertions.assertEquals("Ana Perez", fila.get("nombre"));
+        Assertions.assertEquals("ana.perez@test.cl", fila.get("correo"));
+        Assertions.assertEquals("OBRERO", fila.get("rol"));
+        Assertions.assertEquals(SITE, fila.get("faenaId"));
+        Assertions.assertEquals("CAP-001", fila.get("capatazId"));
+        Assertions.assertEquals(1, fila.get("activo"));
+        Assertions.assertEquals(1790000000000L, fila.get("creadoMillis"));
+
+        // La tabla no tiene columnas para claves ni hashes, aunque el cliente
+        // intente colarlas en el JSON.
+        List<String> columnas = jdbc.query(
+                "PRAGMA table_info(usuarios)",
+                (rs, numero) -> rs.getString("name"));
+        Assertions.assertFalse(columnas.contains("clave"));
+        Assertions.assertFalse(columnas.contains("claveHash"));
+        Assertions.assertFalse(columnas.contains("pin"));
+
+        // El endpoint tampoco devuelve esos campos.
+        mockMvc.perform(get("/api/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].claveHash").doesNotExist())
+                .andExpect(jsonPath("$[0].clave").doesNotExist())
+                .andExpect(jsonPath("$[0].pin").doesNotExist());
+    }
+
+    @Test
+    void usuariosSyncEsIdempotenteYActualizaElPerfil() throws Exception {
+        String primero = loteUsuarios("TEST-U3");
+        mockMvc.perform(post("/api/sync/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(primero))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+
+        // El mismo id con el nombre cambiado no duplica: hace upsert.
+        String actualizado = primero.replace("Ana Perez", "Ana Perez Actualizada");
+        mockMvc.perform(post("/api/sync/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(actualizado))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+
+        Integer cantidad = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM usuarios WHERE id = 'TEST-U3'", Integer.class);
+        Assertions.assertEquals(1, cantidad);
+        String nombre = jdbc.queryForObject(
+                "SELECT nombre FROM usuarios WHERE id = 'TEST-U3'", String.class);
+        Assertions.assertEquals("Ana Perez Actualizada", nombre);
+    }
+
+    @Test
+    void usuariosSyncInvalidoResponde400() throws Exception {
+        mockMvc.perform(post("/api/sync/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"id": "", "nombre": "Sin id", "correo": "x@test.cl",
+                                  "rol": "OBRERO", "faenaId": "FAENA-DEMO-01",
+                                  "activo": true, "creadoMillis": 1}]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El id del usuario es obligatorio"));
+
+        mockMvc.perform(post("/api/sync/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"id": "TEST-MAL", "nombre": "Rol malo",
+                                  "correo": "malo@test.cl", "rol": "JEFE",
+                                  "faenaId": "FAENA-DEMO-01", "activo": true,
+                                  "creadoMillis": 1}]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El rol del usuario no es valido"));
+    }
+
+    @Test
+    void asistenciasGetIncluyeNombreYFecha() throws Exception {
+        crearUsuarioPrueba("TEST-OP", "Operaria de Prueba");
+        mockMvc.perform(post("/api/sync/marcas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteMarcasDe("A-VISTA-01", "TEST-OP")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+
+        mockMvc.perform(get("/api/asistencias").param("workerId", "TEST-OP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("A-VISTA-01"))
+                .andExpect(jsonPath("$[0].workerId").value("TEST-OP"))
+                .andExpect(jsonPath("$[0].workerNombre").value("Operaria de Prueba"))
+                .andExpect(jsonPath("$[0].timestampMillis").value(1793617200000L))
+                .andExpect(jsonPath("$[0].fecha").isNotEmpty())
+                .andExpect(jsonPath("$[0].type").value("CHECK_IN"))
+                .andExpect(jsonPath("$[0].claveHash").doesNotExist());
+    }
+
+    @Test
+    void solicitudesGetIncluyeNombreYFechas() throws Exception {
+        crearUsuarioPrueba("TEST-OP", "Operaria de Prueba");
+        mockMvc.perform(post("/api/sync/solicitudes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteSolicitudesDe("OT-VISTA-01", "TEST-OP")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+
+        mockMvc.perform(get("/api/solicitudes").param("workerId", "TEST-OP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].approvalId").value("OT-VISTA-01"))
+                .andExpect(jsonPath("$[0].workerNombre").value("Operaria de Prueba"))
+                .andExpect(jsonPath("$[0].fecha").isNotEmpty())
+                .andExpect(jsonPath("$[0].fechaInicio").isNotEmpty())
+                .andExpect(jsonPath("$[0].fechaFin").isNotEmpty())
+                .andExpect(jsonPath("$[0].status").value("PENDIENTE"))
+                .andExpect(jsonPath("$[0].approverNombre").value("Joaquin Rojas"));
+    }
+
+    private void crearUsuarioPrueba(String id, String nombre) throws Exception {
+        mockMvc.perform(post("/api/sync/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{
+                                  "id": "%s",
+                                  "nombre": "%s",
+                                  "correo": "operaria@test.cl",
+                                  "rol": "OBRERO",
+                                  "faenaId": "FAENA-DEMO-01",
+                                  "capatazId": "CAP-001",
+                                  "activo": true,
+                                  "creadoMillis": 1790000000000
+                                }]
+                                """.formatted(id, nombre)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recibidas").value(1));
+    }
+
+    private String loteUsuarios(String... ids) {
+        StringBuilder lote = new StringBuilder("[");
+        for (int i = 0; i < ids.length; i++) {
+            if (i > 0) {
+                lote.append(',');
+            }
+            lote.append("""
+                    {
+                      "id": "%s",
+                      "nombre": "Ana Perez",
+                      "correo": "ana.perez@test.cl",
+                      "rol": "OBRERO",
+                      "faenaId": "FAENA-DEMO-01",
+                      "capatazId": "CAP-001",
+                      "activo": true,
+                      "creadoMillis": 1790000000000,
+                      "claveHash": "NO-DEBE-GUARDARSE",
+                      "clave": "NO-DEBE-GUARDARSE",
+                      "pin": "1234"
+                    }
+                    """.formatted(ids[i]));
+        }
+        return lote.append(']').toString();
+    }
+
+    private String loteMarcasDe(String id, String workerId) {
+        return """
+                [{
+                  "id": "%s",
+                  "workerId": "%s",
+                  "siteId": "FAENA-DEMO-01",
+                  "timestampMillis": 1793617200000,
+                  "type": "CHECK_IN",
+                  "latitude": -33.35,
+                  "longitude": -70.52,
+                  "accuracyMeters": 5.0,
+                  "beaconId": "BEACON-01",
+                  "rssi": -60,
+                  "mockSignal": false,
+                  "syncState": "PENDIENTE"
+                }]
+                """.formatted(id, workerId);
+    }
+
+    private String loteSolicitudesDe(String id, String workerId) {
+        return """
+                [{
+                  "approvalId": "%s",
+                  "workerId": "%s",
+                  "siteId": "FAENA-DEMO-01",
+                  "dateMillis": 1793847600000,
+                  "authorizedStartMillis": 1793912400000,
+                  "authorizedEndMillis": 1793919600000,
+                  "approverRole": "ADMIN",
+                  "approverId": "ADM-001",
+                  "status": "PENDIENTE",
+                  "reason": "Apoyo en cierre de turno",
+                  "decisionNote": null,
+                  "createdAtMillis": 1793920200000
+                }]
+                """.formatted(id, workerId);
     }
 
     private String loteMarcas(String... ids) {

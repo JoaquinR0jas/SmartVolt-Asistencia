@@ -5,9 +5,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import cl.smartvolt.asistencia.datos.Contenedor
 
-// Envía las marcas y solicitudes pendientes al backend opcional. Si no hay
-// servidor, falla la red o el backend responde mal, los datos siguen en Room y
-// WorkManager reintenta con backoff exponencial.
+// Envia los usuarios saneados, las marcas y las solicitudes pendientes al
+// backend opcional. Si no hay servidor, falla la red o el backend responde
+// mal, los datos siguen en Room y WorkManager reintenta con backoff.
 class SincronizacionWorker(
     appContext: Context,
     params: WorkerParameters

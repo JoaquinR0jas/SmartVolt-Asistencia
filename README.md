@@ -34,12 +34,33 @@ El backend no tiene login ni tokens. Sus rutas son:
 ```text
 GET  /api/health
 GET  /api/faenas/{siteId}
+GET  /api/usuarios
+POST /api/sync/usuarios
+GET  /api/asistencias
 POST /api/sync/marcas
+GET  /api/solicitudes
 POST /api/sync/solicitudes
 PUT  /api/sync/faena
 ```
 
-Los lotes de marcas y solicitudes son idempotentes. El backend guarda en SQLite y responde `{"recibidas": N}`.
+Los lotes de usuarios, marcas y solicitudes son idempotentes. El backend guarda en SQLite y
+responde `{"recibidas": N}`. La app envia primero los usuarios saneados y despues las marcas
+y solicitudes. Las claves, los hashes y los PIN nunca salen del telefono: el backend solo
+guarda id, nombre, correo, rol, faena, capataz, estado activo y fecha de creacion.
+
+### Ver datos desde el navegador
+
+Despues de desplegar en Render:
+
+```text
+https://smartvolt-api-joaquin.onrender.com/api/usuarios
+https://smartvolt-api-joaquin.onrender.com/api/asistencias
+https://smartvolt-api-joaquin.onrender.com/api/solicitudes
+```
+
+`/api/usuarios` aparece con los tres perfiles demo (`ADM-001`, `CAP-001`, `OBR-001`) aunque
+la app todavia no haya sincronizado. Las marcas y solicitudes incluyen el nombre del
+trabajador y la fecha legible en hora de Chile.
 
 Swagger:
 
@@ -121,6 +142,11 @@ gradlew.bat clean test bootJar
 
 El APK release queda en `app\build\outputs\apk\release\app-release.apk` y el jar en `backend\build\libs\smartvolt-api.jar`.
 
+Tamaños de esta entrega:
+
+- `Svolt-Asistencia.apk`: 13.841.443 bytes.
+- `smartvolt-api.jar`: 40.851.875 bytes.
+
 ## Estructura
 
 - `app/src/main/java/cl/smartvolt/asistencia/`: app Android.
@@ -133,10 +159,12 @@ El APK release queda en `app\build\outputs\apk\release\app-release.apk` y el jar
 
 ## Pruebas
 
-Actualmente hay 20 pruebas:
+Actualmente hay 28 pruebas:
 
-- 12 de app: geocerca, reporte, semilla local, login local y sincronización pendiente.
-- 8 de backend: salud, faena, lotes, idempotencia, faena PUT, error 400 y faena 404.
+- 14 de app: geocerca, reporte, semilla local, login local, sincronización pendiente y DTO
+  seguro de usuario.
+- 14 de backend: salud, faena, lotes, idempotencia, usuarios POST/GET sin claves,
+  asistencias y solicitudes con nombre y fecha, error 400 y faena 404.
 
 ```bat
 gradlew.bat testDebugUnitTest
@@ -158,6 +186,8 @@ Las pruebas cubren reglas y API. El GPS, Bluetooth, cámara y la interfaz se pru
 
 - No se probó en un teléfono físico en esta pasada.
 - No se probó el contenedor Docker porque Docker no estaba instalado en el entorno.
+- El despliegue en Render lo hace el usuario con **Manual Deploy**; esta pasada no despliega.
 - La sincronización requiere una URL accesible desde el teléfono.
 - La app usa una base Room destructiva al cambiar de esquema; en esta versión se pierden datos locales anteriores.
 - Las cuentas y la faena se siembran solo en una base nueva o cuando faltan.
+- Las claves nunca salen del teléfono; el backend solo guarda perfiles saneados.

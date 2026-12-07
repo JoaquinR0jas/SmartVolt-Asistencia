@@ -26,15 +26,20 @@ echo Svolt - backend de sincronizacion
 echo.
 echo La app funciona sin este backend. Este proceso solo sincroniza.
 echo.
-echo Cuentas locales de la app:
-echo   Administrador: joaq.rojasl@duocuc.cl / admin1234
-echo   Capataz:       capataz@smartvolt.cl / demo1234
-echo   Obrero:        obrero@smartvolt.cl / demo1234
+echo Cuentas locales de la app (las claves se escriben solo en el telefono):
+echo   Administrador: joaq.rojasl@duocuc.cl
+echo   Capataz:       capataz@smartvolt.cl
+echo   Obrero:        obrero@smartvolt.cl
 echo.
 echo PC:        http://localhost:8080/api/health
+echo Usuarios:  http://localhost:8080/api/usuarios
+echo Marcas:    http://localhost:8080/api/asistencias
+echo Solicitud: http://localhost:8080/api/solicitudes
 echo Swagger:   http://localhost:8080/swagger-ui/index.html
 echo Emulador:  http://10.0.2.2:8080/
 echo Telefono:  http://IP_DEL_PC:8080/
+echo.
+echo Las claves y sus hashes nunca salen del telefono.
 echo.
 echo Deja esta ventana abierta mientras uses la sincronizacion.
 echo.

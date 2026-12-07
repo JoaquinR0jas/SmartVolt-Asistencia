@@ -58,6 +58,17 @@ Swagger queda en:
 http://localhost:8080/swagger-ui/index.html
 ```
 
+Las listas para revisar desde el navegador son:
+
+```text
+http://localhost:8080/api/usuarios
+http://localhost:8080/api/asistencias
+http://localhost:8080/api/solicitudes
+```
+
+`/api/usuarios` muestra los tres perfiles demo sin claves. Las marcas y solicitudes incluyen
+el nombre del trabajador y la fecha legible.
+
 ### Conectar el teléfono por USB
 
 Si tienes el teléfono conectado con depuración USB, no necesitas Wi-Fi:
@@ -165,11 +176,17 @@ La base local de Room se crea al abrir la app.
 
 En el backend:
 
-- SQLite con `faenas`, `asistencias` y `solicitudes_horas_extra`.
-- No hay tabla de usuarios ni login.
+- SQLite con `faenas`, `usuarios`, `asistencias` y `solicitudes_horas_extra`.
+- La tabla `usuarios` guarda solo perfiles saneados: id, nombre, correo, rol, faena,
+  capataz, activo y creadoMillis. No tiene columnas de clave, hash ni PIN.
+- No hay login remoto ni token. La app sigue autenticando contra Room.
 - La base local del backend se puede borrar sin afectar los datos del teléfono.
+- Al arrancar se siembran los tres perfiles demo para que `/api/usuarios` no aparezca vacío.
 
-Las marcas pendientes se envían con WorkManager cuando hay red y el backend está configurado. Si no hay backend, la app sigue funcionando.
+Las marcas pendientes se envían con WorkManager cuando hay red y el backend está configurado.
+Al abrir la app se programa una sincronización inicial; el worker envía primero los usuarios
+saneados y después las marcas y solicitudes. Si no hay red o backend, la app sigue funcionando
+con Room y las claves nunca salen del teléfono.
 
 ## 7. Problemas frecuentes
 
@@ -190,12 +207,12 @@ usa `adb reverse tcp:8080 tcp:8080` y la URL `http://127.0.0.1:8080/`.
 
 ## 8. Archivos de la entrega
 
-| Archivo | Uso |
-|---|---|
-| Svolt-Asistencia.apk | Aplicación Android firmada |
-| smartvolt-api.jar | Backend opcional de sincronización |
-| run-backend.bat | Arranca el backend con Java |
-| README-EJECUCION.md | Este documento |
-| README-EXAMEN.md | Resumen para la entrega |
-| SmartVolt-Guia-Simple.docx / .pdf | Guía general |
-| Svolt-Guion-Exposicion.docx / .pdf | Guion de la presentación |
+| Archivo | Uso | Tamaño |
+|---|---|---|
+| Svolt-Asistencia.apk | Aplicación Android firmada | 13.841.443 bytes |
+| smartvolt-api.jar | Backend opcional de sincronización | 40.851.875 bytes |
+| run-backend.bat | Arranca el backend con Java | - |
+| README-EJECUCION.md | Este documento | - |
+| README-EXAMEN.md | Resumen para la entrega | - |
+| SmartVolt-Guia-Simple.docx / .pdf | Guía general | - |
+| Svolt-Guion-Exposicion.docx / .pdf | Guion de la presentación | - |

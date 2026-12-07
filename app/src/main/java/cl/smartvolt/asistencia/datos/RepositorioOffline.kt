@@ -4,6 +4,7 @@ import cl.smartvolt.asistencia.datos.local.AppDatabase
 import cl.smartvolt.asistencia.datos.local.UsuarioLocal
 import cl.smartvolt.asistencia.datos.local.aDominio
 import cl.smartvolt.asistencia.datos.local.aLocal
+import cl.smartvolt.asistencia.datos.local.aSaneado
 import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.Rol
@@ -70,6 +71,7 @@ class RepositorioOffline(
             claveHash = clave?.takeIf { it.isNotBlank() }?.let(Claves::hash) ?: actual.claveHash
         )
         db.usuarioDao().guardar(actualizado)
+        encolarSync()
         return actualizado.aDominio()
     }
 
@@ -100,6 +102,7 @@ class RepositorioOffline(
             creadoMillis = System.currentTimeMillis()
         )
         db.usuarioDao().guardar(local)
+        encolarSync()
         return local.aDominio()
     }
 
@@ -108,6 +111,7 @@ class RepositorioOffline(
         if (nuevaClave.length < 6) return false
         if (db.usuarioDao().buscarPorId(id) == null) return false
         db.usuarioDao().actualizarClave(id, Claves.hash(nuevaClave))
+        encolarSync()
         return true
     }
 
@@ -218,6 +222,7 @@ class RepositorioOffline(
             creadoMillis = System.currentTimeMillis()
         )
         db.usuarioDao().guardar(local)
+        encolarSync()
         return local.aDominio()
     }
 
@@ -239,11 +244,13 @@ class RepositorioOffline(
                 ?: actual.claveHash
         )
         db.usuarioDao().guardar(actualizado)
+        encolarSync()
         return actualizado.aDominio()
     }
 
     override suspend fun desactivarUsuario(id: String) {
         db.usuarioDao().marcarInactivo(id)
+        encolarSync()
     }
 
     // SINCRONIZACIÓN
@@ -261,7 +268,17 @@ class RepositorioOffline(
 
         var enviadas = 0
         return try {
+            // La primera sincronizacion tambien asegura la semilla: asi los
+            // tres perfiles locales alcanzan a viajar al backend al abrir la app.
+            asegurarSemilla()
             val cliente = api()
+
+            // Los usuarios saneados van primero. Son pocos y no llevan claves;
+            // el upsert del backend es idempotente.
+            val perfiles = db.usuarioDao().listar().map { it.aSaneado() }
+            if (perfiles.isNotEmpty()) {
+                cliente.sincronizarUsuarios(perfiles)
+            }
 
             // Marcas en lotes de 50. Si falla un lote, se corta y queda pendiente.
             var vueltas = 0

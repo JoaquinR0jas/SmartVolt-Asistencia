@@ -5,6 +5,7 @@ import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Usuario
+import cl.smartvolt.asistencia.modelo.UsuarioSaneado
 
 // Conversiones entre los modelos de la app y las tablas locales de Room.
 // Hay que pasar todos los campos: si falta uno, el dato local queda incompleto.
@@ -122,4 +123,17 @@ fun UsuarioLocal.aDominio(): Usuario = Usuario(
     faenaId = faenaId,
     capatazId = capatazId,
     activo = activo
+)
+
+// Perfil seguro para el backend. Deja fuera claveHash y cualquier dato de
+// autenticacion: la clave nunca sale del telefono.
+fun UsuarioLocal.aSaneado(): UsuarioSaneado = UsuarioSaneado(
+    id = id,
+    nombre = nombre,
+    correo = correo,
+    rol = rol,
+    faenaId = faenaId,
+    capatazId = capatazId,
+    activo = activo,
+    creadoMillis = creadoMillis
 )
