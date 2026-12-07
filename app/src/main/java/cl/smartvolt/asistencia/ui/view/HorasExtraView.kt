@@ -148,9 +148,9 @@ private fun FormularioObrero(
     val fecha = Instant.ofEpochMilli(fechaMillis).atZone(ZoneOffset.UTC).toLocalDate()
     val formatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
 
-    // Limpia el motivo despues de enviar
+    // Limpia el motivo después de que la solicitud quedó guardada.
     LaunchedEffect(mensaje) {
-        if (mensaje?.startsWith("Solicitud enviada") == true) motivo = ""
+        if (mensaje?.startsWith("Solicitud guardada") == true) motivo = ""
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

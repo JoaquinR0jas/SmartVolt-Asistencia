@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import cl.smartvolt.asistencia.datos.Contenedor
+import cl.smartvolt.asistencia.datos.SesionLocal
 import cl.smartvolt.asistencia.ui.view.LoginView
 import cl.smartvolt.asistencia.ui.view.MainContainerView
 import cl.smartvolt.asistencia.ui.view.RecuperarView
@@ -47,8 +49,10 @@ fun AppNavHost() {
         // SPLASH
         composable(RUTA_SPLASH) {
             SplashView(
+                validarSesion = { SesionLocal.refrescar(Contenedor.repositorio) },
                 onContinuar = {
-                    // La sesión se restauró desde SharedPreferences al abrir la app.
+                    // La sesión se restauró desde SharedPreferences y se
+                    // revalidó contra Room antes de entrar.
                     val destino = if (Sesion.actual() != null) RUTA_PRINCIPAL else RUTA_LOGIN
                     nav.navigate(destino) {
                         popUpTo(RUTA_SPLASH) { inclusive = true }

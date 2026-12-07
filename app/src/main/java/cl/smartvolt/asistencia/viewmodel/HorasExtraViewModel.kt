@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.smartvolt.asistencia.datos.Contenedor
 import cl.smartvolt.asistencia.datos.Repositorio
-import cl.smartvolt.asistencia.modelo.Asistencia
 import cl.smartvolt.asistencia.modelo.SolicitudHoraExtra
 import cl.smartvolt.asistencia.modelo.Rol
 import cl.smartvolt.asistencia.util.Sesion
@@ -39,9 +38,14 @@ class HorasExtraViewModel(
 
     private val usuario = Sesion.usuario
 
-    private val workerId = usuario?.id ?: Asistencia.WORKER_ID
-    private val siteId = usuario?.faenaId ?: Asistencia.SITE_ID
+    private val workerId = usuario?.id.orEmpty()
+    private val siteId = usuario?.faenaId.orEmpty()
     private val esAdmin = usuario?.rol == Rol.ADMIN
+
+    // Evita solicitudes duplicadas por doble toque y decisiones simultáneas
+    // sobre la misma solicitud.
+    private var enviando = false
+    private val decisionesEnCurso = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(HorasExtraUiState())
     val uiState: StateFlow<HorasExtraUiState> = _uiState.asStateFlow()
@@ -88,14 +92,22 @@ class HorasExtraViewModel(
             _uiState.update { it.copy(mensaje = "Solo el obrero puede crear una solicitud.") }
             return
         }
+        if (enviando || _uiState.value.guardando) return
+        if (workerId.isBlank() || siteId.isBlank()) {
+            _uiState.update {
+                it.copy(mensaje = "No hay una sesión activa. Vuelve a iniciar sesión.")
+            }
+            return
+        }
 
         when (val resultado = Validaciones.validarHoraExtra(fecha, desde, hasta, motivo)) {
             is Validaciones.ResultadoHoraExtra.Invalida ->
                 _uiState.update { it.copy(errores = resultado.errores, mensaje = null) }
 
             is Validaciones.ResultadoHoraExtra.Valida -> {
+                enviando = true
+                _uiState.update { it.copy(guardando = true, mensaje = null, error = null) }
                 viewModelScope.launch {
-                    _uiState.update { it.copy(guardando = true, mensaje = null, error = null) }
                     try {
                         val datos = resultado.datos
                         repositorio.crearSolicitud(
@@ -133,6 +145,8 @@ class HorasExtraViewModel(
                                 error = error.message
                             )
                         }
+                    } finally {
+                        enviando = false
                     }
                 }
             }
@@ -157,7 +171,9 @@ class HorasExtraViewModel(
         nota: String?,
         mensaje: String
     ) {
-        // aprobar y rechazar se guardan en Room y quedan pendientes de envío
+        // aprobar y rechazar se guardan en Room y quedan pendientes de envío.
+        // Si la misma solicitud ya se está decidiendo, se ignora el segundo toque.
+        if (!decisionesEnCurso.add(approvalId)) return
         viewModelScope.launch {
             try {
                 repositorio.decidirSolicitud(
@@ -177,6 +193,8 @@ class HorasExtraViewModel(
                         error = error.message
                     )
                 }
+            } finally {
+                decisionesEnCurso.remove(approvalId)
             }
         }
     }

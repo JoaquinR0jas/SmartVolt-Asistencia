@@ -34,8 +34,8 @@ class HistorialViewModel(
     private val usuario = Sesion.usuario
 
     // Identificadores de la sesión
-    private val workerId = usuario?.id ?: Asistencia.WORKER_ID
-    private val siteId = usuario?.faenaId ?: Asistencia.SITE_ID
+    private val workerId = usuario?.id.orEmpty()
+    private val siteId = usuario?.faenaId.orEmpty()
     private val esTrabajador = usuario?.rol == Rol.OBRERO
 
     private val _uiState = MutableStateFlow(

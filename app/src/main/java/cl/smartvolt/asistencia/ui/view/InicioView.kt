@@ -189,21 +189,34 @@ fun InicioView(
 
                 Spacer(Modifier.height(16.dp))
                 // TARJETA DE SINCRONIZACION
+                val configurado = estado.servidorConfigurado
                 ResourceStatusCard(
                     icon = Icons.Outlined.CloudOff,
                     eyebrow = "Sincronización",
-                    title = if (estado.pendientesTotales == 0) {
-                        "Todo sincronizado"
-                    } else {
-                        "${estado.pendientesTotales} pendientes"
+                    title = when {
+                        !configurado && estado.pendientesTotales == 0 -> "Modo local"
+                        !configurado -> "Modo local · ${estado.pendientesTotales} pendientes"
+                        estado.pendientesTotales == 0 -> "Todo sincronizado"
+                        else -> "${estado.pendientesTotales} pendientes"
                     },
-                    detail = if (estado.pendientesTotales == 0) {
-                        "Las marcas y solicitudes están guardadas y sincronizadas."
-                    } else {
-                        "Se guardaron primero en este teléfono. El servidor es opcional."
+                    detail = when {
+                        !configurado ->
+                            "Servidor no configurado. Los registros se guardan en este teléfono."
+                        estado.pendientesTotales == 0 ->
+                            "Las marcas y solicitudes están guardadas y sincronizadas."
+                        else ->
+                            "Se guardaron primero en este teléfono. El servidor es opcional."
                     },
-                    tone = if (estado.pendientesTotales == 0) StatusTone.OK else StatusTone.WARNING,
-                    pillText = if (estado.pendientesTotales == 0) "Sincronizada" else "Pendiente"
+                    tone = when {
+                        !configurado -> StatusTone.NEUTRAL
+                        estado.pendientesTotales == 0 -> StatusTone.OK
+                        else -> StatusTone.WARNING
+                    },
+                    pillText = when {
+                        !configurado -> "Sin servidor"
+                        estado.pendientesTotales == 0 -> "Sincronizada"
+                        else -> "Pendiente"
+                    }
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(

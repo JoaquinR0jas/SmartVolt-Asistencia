@@ -143,9 +143,9 @@ fun PanelView(
                                 text = if (estado.totalTrabajadores == 0) {
                                     "Sin marcas todavía"
                                 } else if (estado.totalTrabajadores == 1) {
-                                    "1 trabajador en faena"
+                                    "1 trabajador con marcas hoy"
                                 } else {
-                                    "${estado.totalTrabajadores} trabajadores en faena"
+                                    "${estado.totalTrabajadores} trabajadores con marcas hoy"
                                 },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -200,8 +200,8 @@ fun PanelView(
                     // GUARDADAS
                     Metrica(
                         valor = (estado.marcasHoy.size - estado.pendientes).coerceAtLeast(0).toString(),
-                        etiqueta = "Guardadas",
-                        detalle = "Guardadas en el teléfono",
+                        etiqueta = "Sincronizadas",
+                        detalle = "Confirmadas por el servidor",
                         icon = Icons.Outlined.PersonSearch,
                         tone = StatusTone.OK,
                         modifier = Modifier.weight(1f)

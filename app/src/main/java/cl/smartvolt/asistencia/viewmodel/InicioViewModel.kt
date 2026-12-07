@@ -10,6 +10,7 @@ import cl.smartvolt.asistencia.modelo.Clima
 import cl.smartvolt.asistencia.modelo.Faena
 import cl.smartvolt.asistencia.util.Fechas
 import cl.smartvolt.asistencia.util.Jornada
+import cl.smartvolt.asistencia.util.Servidor
 import cl.smartvolt.asistencia.util.Sesion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ data class InicioUiState(
     val jornada: Jornada = Jornada(),
     val pendientes: Int = 0,
     val pendientesTotales: Int = 0,
+    val servidorConfigurado: Boolean = true,
     val sincronizando: Boolean = false,
     val mensajeSync: String? = null,
     val clima: Clima? = null,
@@ -43,9 +45,9 @@ class InicioViewModel(
     // Constructor sin argumentos para que viewModel() siga funcionando en Compose.
     constructor() : this(Contenedor.repositorio, Contenedor.clima)
 
-    // Usuario de la sesión actual
-    private val workerId = Sesion.usuario?.id ?: Asistencia.WORKER_ID
-    private val siteId = Sesion.usuario?.faenaId ?: Asistencia.SITE_ID
+    // Usuario de la sesión actual. Sin sesión no se usa una cuenta demo.
+    private val workerId = Sesion.usuario?.id.orEmpty()
+    private val siteId = Sesion.usuario?.faenaId.orEmpty()
 
     // Estado que observa la pantalla
     private val _uiState = MutableStateFlow(InicioUiState())
@@ -73,6 +75,7 @@ class InicioViewModel(
                             marca.syncState == Asistencia.PENDING_SYNC
                         },
                         pendientesTotales = repositorio.contarPendientes(),
+                        servidorConfigurado = Servidor.configurado(),
                         clima = null,
                         climaCargando = faena != null,
                         climaError = if (faena == null) {

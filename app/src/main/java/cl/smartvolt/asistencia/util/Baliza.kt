@@ -52,8 +52,10 @@ class Baliza(private val context: Context) {
     private val bluetoothManager: BluetoothManager? =
         context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
 
-    // Revisa si el Bluetooth esta encendido
-    fun activa(): Boolean = bluetoothManager?.adapter?.isEnabled == true
+    // Revisa si el Bluetooth esta encendido. No lanza si faltan permisos.
+    fun activa(): Boolean = runCatching {
+        bluetoothManager?.adapter?.isEnabled == true
+    }.getOrDefault(false)
 
     // Revisa si el equipo soporta Bluetooth de baja energia
     fun soportada(): Boolean =
@@ -68,8 +70,11 @@ class Baliza(private val context: Context) {
         val adapter = bluetoothManager?.adapter
             ?: return ResultadoBaliza(EstadoBaliza.NO_SOPORTADA)
 
-        if (!adapter.isEnabled) return ResultadoBaliza(EstadoBaliza.BLUETOOTH_APAGADO)
+        // Primero los permisos: adapter.isEnabled() lanza SecurityException en
+        // Android 12+ si falta BLUETOOTH_CONNECT.
         if (!tienePermiso()) return ResultadoBaliza(EstadoBaliza.SIN_PERMISO)
+        val encendido = runCatching { adapter.isEnabled }.getOrDefault(false)
+        if (!encendido) return ResultadoBaliza(EstadoBaliza.BLUETOOTH_APAGADO)
 
         val scanner = adapter.bluetoothLeScanner
             ?: return ResultadoBaliza(EstadoBaliza.ERROR)
@@ -122,7 +127,8 @@ class Baliza(private val context: Context) {
             }
         }
 
-        return resultado ?: if (!adapter.isEnabled) {
+        val sigueEncendido = runCatching { adapter.isEnabled }.getOrDefault(false)
+        return resultado ?: if (!sigueEncendido) {
             ResultadoBaliza(EstadoBaliza.BLUETOOTH_APAGADO)
         } else {
             ResultadoBaliza(EstadoBaliza.NO_ENCONTRADA)
@@ -186,15 +192,23 @@ class Baliza(private val context: Context) {
     private fun ByteArray.aHex(): String =
         joinToString("") { byte -> String.format(Locale.ROOT, "%02x", byte) }
 
-    // Revisa el permiso de Bluetooth segun la version de Android
+    // Revisa los permisos de Bluetooth segun la version de Android.
     private fun tienePermiso(): Boolean {
-        val permiso = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Manifest.permission.BLUETOOTH_SCAN
-        } else {
-            Manifest.permission.ACCESS_FINE_LOCATION
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val scan = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.BLUETOOTH_SCAN
+            ) == PackageManager.PERMISSION_GRANTED
+            val connect = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED
+            return scan && connect
         }
-        return ContextCompat.checkSelfPermission(context, permiso) ==
-            PackageManager.PERMISSION_GRANTED
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     internal data class BalizaEncontrada(

@@ -64,6 +64,11 @@ object Servidor {
         if (destino.scheme != "http" && destino.scheme != "https") {
             return "Usa una dirección http:// o https://."
         }
+        // El manifiesto release bloquea HTTP. Se avisa antes de guardar una URL
+        // que igual no podría sincronizar.
+        if (!BuildConfig.DEBUG && destino.scheme == "http") {
+            return "En esta versión usa una dirección https://."
+        }
         if (destino.host.isBlank()) {
             return "La URL no tiene un servidor."
         }

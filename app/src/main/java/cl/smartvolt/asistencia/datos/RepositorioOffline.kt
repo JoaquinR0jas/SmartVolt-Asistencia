@@ -30,6 +30,12 @@ class RepositorioOffline(
 
     private val formatoCorreo = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
 
+    // Programar WorkManager nunca debe hacer fallar un guardado local. Si el
+    // trabajo no se puede encolar, el registro queda igual en Room y pendiente.
+    private fun encolarSyncSeguro() {
+        runCatching { encolarSync() }
+    }
+
     // LOGIN Y CUENTAS LOCALES
 
     override suspend fun autenticar(correo: String, clave: String): ResultadoAutenticacion {
@@ -58,6 +64,9 @@ class RepositorioOffline(
     ): Usuario {
         val actual = db.usuarioDao().buscarPorId(id)
             ?: throw IllegalArgumentException("La cuenta no existe en este teléfono.")
+        if (!actual.activo) {
+            throw IllegalArgumentException("La cuenta está desactivada.")
+        }
         val correoNuevo = correo.trim()
         if (!formatoCorreo.matches(correoNuevo)) {
             throw IllegalArgumentException("El correo no tiene un formato válido.")
@@ -72,7 +81,7 @@ class RepositorioOffline(
             claveHash = clave?.takeIf { it.isNotBlank() }?.let(Claves::hash) ?: actual.claveHash
         )
         db.usuarioDao().guardar(actualizado)
-        encolarSync()
+        encolarSyncSeguro()
         return actualizado.aDominio()
     }
 
@@ -91,6 +100,16 @@ class RepositorioOffline(
             throw IllegalArgumentException("Ese correo ya está registrado.")
         }
         val faenaId = db.faenaDao().obtenerActiva()?.siteId ?: Asistencia.SITE_ID
+        // El registro público no pide capataz. Si no viene uno válido, se
+        // asigna el primer capataz activo de la faena para que el obrero no
+        // quede huérfano y aparezca en "Mi cuadrilla".
+        val capatazElegido = capatazId?.takeIf { it.isNotBlank() }?.let { id ->
+            db.usuarioDao().buscarPorId(id)?.takeIf {
+                it.rol == Rol.CAPATAZ.name && it.activo && it.faenaId == faenaId
+            }?.id
+        } ?: db.usuarioDao().listar().firstOrNull {
+            it.rol == Rol.CAPATAZ.name && it.activo && it.faenaId == faenaId
+        }?.id
         val local = UsuarioLocal(
             id = "OBR-${UUID.randomUUID().toString().take(8).uppercase()}",
             nombre = nombre.trim(),
@@ -98,12 +117,12 @@ class RepositorioOffline(
             claveHash = Claves.hash(clave),
             rol = Rol.OBRERO.name,
             faenaId = faenaId,
-            capatazId = capatazId,
+            capatazId = capatazElegido,
             activo = true,
             creadoMillis = System.currentTimeMillis()
         )
         db.usuarioDao().guardar(local)
-        encolarSync()
+        encolarSyncSeguro()
         return local.aDominio()
     }
 
@@ -112,7 +131,7 @@ class RepositorioOffline(
         if (nuevaClave.length < 6) return false
         if (db.usuarioDao().buscarPorId(id) == null) return false
         db.usuarioDao().actualizarClave(id, Claves.hash(nuevaClave))
-        encolarSync()
+        encolarSyncSeguro()
         return true
     }
 
@@ -133,7 +152,7 @@ class RepositorioOffline(
 
     override suspend fun guardarFaena(faena: Faena): Faena {
         db.faenaDao().guardar(faena.aLocal())
-        encolarSync()
+        encolarSyncSeguro()
         return faena
     }
 
@@ -148,7 +167,7 @@ class RepositorioOffline(
         // Toda marca nace pendiente: primero queda en el teléfono.
         val pendiente = asistencia.copy(syncState = Asistencia.PENDING_SYNC)
         db.asistenciaDao().guardar(pendiente.aLocal())
-        encolarSync()
+        encolarSyncSeguro()
         return pendiente
     }
 
@@ -163,7 +182,7 @@ class RepositorioOffline(
         // no bloquea el uso offline. WorkManager lo envía cuando haya red.
         val pendiente = intento.copy(syncState = IntentoAsistencia.PENDING_SYNC)
         db.intentoAsistenciaDao().guardar(pendiente.aLocal())
-        encolarSync()
+        encolarSyncSeguro()
         return pendiente
     }
 
@@ -177,7 +196,7 @@ class RepositorioOffline(
     override suspend fun crearSolicitud(solicitud: SolicitudHoraExtra): SolicitudHoraExtra {
         val pendiente = solicitud.copy(syncState = SolicitudHoraExtra.PENDIENTE_SYNC)
         db.solicitudDao().guardar(pendiente.aLocal())
-        encolarSync()
+        encolarSyncSeguro()
         return pendiente
     }
 
@@ -189,6 +208,11 @@ class RepositorioOffline(
     ): SolicitudHoraExtra {
         val actual = db.solicitudDao().obtener(approvalId)
             ?: throw IllegalArgumentException("La solicitud no existe.")
+        // Una solicitud ya decidida no se vuelve a aprobar/rechazar. Esto
+        // protege contra dos toques seguidos o dos pantallas abiertas.
+        if (actual.status != SolicitudHoraExtra.PENDIENTE) {
+            throw IllegalArgumentException("La solicitud ya fue decidida.")
+        }
         val actualizada = actual.copy(
             status = estado,
             approverId = approverId,
@@ -196,7 +220,7 @@ class RepositorioOffline(
             syncState = SolicitudHoraExtra.PENDIENTE_SYNC
         )
         db.solicitudDao().guardar(actualizada)
-        encolarSync()
+        encolarSyncSeguro()
         return actualizada.aDominio()
     }
 
@@ -238,7 +262,7 @@ class RepositorioOffline(
             creadoMillis = System.currentTimeMillis()
         )
         db.usuarioDao().guardar(local)
-        encolarSync()
+        encolarSyncSeguro()
         return local.aDominio()
     }
 
@@ -246,27 +270,34 @@ class RepositorioOffline(
         val actual = db.usuarioDao().buscarPorId(id)
             ?: throw IllegalArgumentException("El usuario no existe.")
         val correo = cambios.correo.trim()
+        if (!formatoCorreo.matches(correo)) {
+            throw IllegalArgumentException("El correo no tiene un formato válido.")
+        }
         val conMismoCorreo = db.usuarioDao().buscarPorCorreo(correo)
         if (conMismoCorreo != null && conMismoCorreo.id != id) {
             throw IllegalArgumentException("Ese correo ya está registrado.")
         }
+        val rol = runCatching { Rol.valueOf(cambios.rol) }
+            .getOrElse { throw IllegalArgumentException("El rol no es válido.") }
         val actualizado = actual.copy(
             nombre = cambios.nombre.trim(),
             correo = correo,
-            rol = cambios.rol,
-            capatazId = cambios.capatazId,
+            rol = rol.name,
+            // Solo un obrero lleva capataz; los demás roles no deben arrastrar
+            // una asignación vieja.
+            capatazId = if (rol == Rol.OBRERO) cambios.capatazId else null,
             activo = cambios.activo,
             claveHash = cambios.clave?.takeIf { it.isNotBlank() }?.let(Claves::hash)
                 ?: actual.claveHash
         )
         db.usuarioDao().guardar(actualizado)
-        encolarSync()
+        encolarSyncSeguro()
         return actualizado.aDominio()
     }
 
     override suspend fun desactivarUsuario(id: String) {
         db.usuarioDao().marcarInactivo(id)
-        encolarSync()
+        encolarSyncSeguro()
     }
 
     // SINCRONIZACIÓN
@@ -276,7 +307,7 @@ class RepositorioOffline(
             return ResultadoSincronizacion(
                 enviadas = 0,
                 pendientes = contarPendientes(),
-                mensaje = "Servidor no configurado. Las marcas siguen guardadas en el teléfono.",
+                mensaje = "Servidor no configurado. Los registros siguen guardados en el teléfono.",
                 exito = false,
                 configurado = false
             )
@@ -301,7 +332,11 @@ class RepositorioOffline(
             while (vueltas < 20) {
                 val lote = db.asistenciaDao().listarPendientes(LOTE)
                 if (lote.isEmpty()) break
-                val respuesta = cliente.sincronizarMarcas(lote.map { it.aDominio() })
+                // Al backend llega la marca ya confirmada; si el POST falla,
+                // la copia local sigue PENDIENTE porque no se marca abajo.
+                val respuesta = cliente.sincronizarMarcas(
+                    lote.map { it.aDominio().copy(syncState = Asistencia.SYNCED) }
+                )
                 db.asistenciaDao().marcarSincronizadas(lote.map { it.id })
                 enviadas += respuesta.recibidas
                 vueltas++
@@ -312,7 +347,9 @@ class RepositorioOffline(
             while (vueltas < 20) {
                 val lote = db.intentoAsistenciaDao().listarPendientes(LOTE)
                 if (lote.isEmpty()) break
-                val respuesta = cliente.sincronizarIntentos(lote.map { it.aDominio() })
+                val respuesta = cliente.sincronizarIntentos(
+                    lote.map { it.aDominio().copy(syncState = IntentoAsistencia.SYNCED) }
+                )
                 db.intentoAsistenciaDao().marcarSincronizados(lote.map { it.id })
                 enviadas += respuesta.recibidas
                 vueltas++

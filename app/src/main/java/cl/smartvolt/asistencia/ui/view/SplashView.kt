@@ -46,15 +46,19 @@ import cl.smartvolt.asistencia.ui.components.SmartVoltMark
 import kotlinx.coroutines.delay
 
 @Composable
-// Pantalla de bienvenida que espera un momento y sigue
-fun SplashView(onContinuar: () -> Unit) {
+// Pantalla de bienvenida que espera un momento, revalida la sesión y sigue.
+fun SplashView(
+    onContinuar: () -> Unit,
+    validarSesion: suspend () -> Unit = {}
+) {
     // Controla la animacion de entrada
     var visible by remember { mutableStateOf(false) }
 
-    // Espera dos segundos y pasa al login
+    // Espera dos segundos, revalida la sesión guardada y pasa al login o a la app.
     LaunchedEffect(Unit) {
         visible = true
         delay(2_000)
+        validarSesion()
         onContinuar()
     }
 

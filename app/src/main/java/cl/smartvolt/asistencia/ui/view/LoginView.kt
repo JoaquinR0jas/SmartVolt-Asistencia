@@ -190,7 +190,6 @@ fun LoginView(
                         CuentaDemo(
                             etiqueta = "Administrador",
                             correo = "joaq.rojasl@duocuc.cl",
-                            clave = "admin1234",
                             onClick = {
                                 loginViewModel.usarCuenta(
                                     "joaq.rojasl@duocuc.cl",
@@ -201,7 +200,6 @@ fun LoginView(
                         CuentaDemo(
                             etiqueta = "Capataz",
                             correo = "capataz@smartvolt.cl",
-                            clave = "demo1234",
                             onClick = {
                                 loginViewModel.usarCuenta("capataz@smartvolt.cl", "demo1234")
                             }
@@ -209,7 +207,6 @@ fun LoginView(
                         CuentaDemo(
                             etiqueta = "Obrero",
                             correo = "obrero@smartvolt.cl",
-                            clave = "demo1234",
                             onClick = {
                                 loginViewModel.usarCuenta("obrero@smartvolt.cl", "demo1234")
                             }
@@ -330,7 +327,6 @@ fun LoginView(
 private fun CuentaDemo(
     etiqueta: String,
     correo: String,
-    clave: String,
     onClick: () -> Unit
 ) {
     TextButton(
@@ -344,7 +340,9 @@ private fun CuentaDemo(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "$correo  ·  $clave",
+                // No se muestra la clave en pantalla; el toque completa el
+                // formulario con la cuenta local de demostración.
+                text = "$correo · toca para usar esta cuenta",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )

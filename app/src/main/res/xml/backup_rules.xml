@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Las marcas de asistencia guardan coordenadas del dispositivo. Se excluye la
-  base local del respaldo automático.
+  Las marcas de asistencia guardan coordenadas del dispositivo. Se excluye
+  completa la base local del respaldo automático.
 -->
 <full-backup-content>
     <exclude
         domain="database"
-        path="smartvolt_cache.db" />
+        path="." />
 </full-backup-content>

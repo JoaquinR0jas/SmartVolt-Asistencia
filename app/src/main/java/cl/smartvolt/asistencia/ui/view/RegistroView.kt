@@ -92,7 +92,7 @@ fun RegistroView(
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = "Tu cuenta se crea como obrero. El administrador " +
-                            "puede cambiar tu rol después.",
+                            "puede desactivarla o restablecer su clave.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

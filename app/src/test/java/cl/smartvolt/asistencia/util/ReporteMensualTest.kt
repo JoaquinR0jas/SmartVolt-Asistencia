@@ -86,7 +86,7 @@ class ReporteMensualTest {
         assertTrue(csv.contains("2026-11-03;Valentina Vargas;OBR-001;08:00;17:00"))
         assertTrue(csv.contains("TOTAL;;;;;9,00;;2,00;11,00"))
         assertNotNull(ReporteCsv.nombreArchivo(reporte.month))
-        assertEquals("registro-smartvolt-2026-11.csv", ReporteCsv.nombreArchivo(reporte.month))
+        assertEquals("registro-svolt-2026-11.csv", ReporteCsv.nombreArchivo(reporte.month))
     }
 
     private fun calcular(

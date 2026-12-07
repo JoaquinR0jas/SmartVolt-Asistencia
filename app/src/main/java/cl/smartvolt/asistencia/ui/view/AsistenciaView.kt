@@ -377,9 +377,13 @@ fun AsistenciaView(
 
                 Spacer(Modifier.height(16.dp))
                 // BOTON ENTRADA
+                // Los botones quedan activos aunque falte GPS, baliza o
+                // geocerca: el ViewModel bloquea la marca y deja el intento
+                // fallido con su motivo. Si se deshabilitaran, ese registro
+                // nunca se produciría.
                 Button(
                     onClick = viewModel::registrarEntrada,
-                    enabled = !estado.guardando && estado.puedeEntrar,
+                    enabled = !estado.guardando && !estado.cargando && !estado.verificando,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondary,
                         contentColor = MaterialTheme.colorScheme.onSecondary
@@ -403,7 +407,7 @@ fun AsistenciaView(
                 // BOTON SALIDA
                 OutlinedButton(
                     onClick = viewModel::registrarSalida,
-                    enabled = !estado.guardando && estado.puedeSalir,
+                    enabled = !estado.guardando && !estado.cargando && !estado.verificando,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
@@ -485,9 +489,10 @@ fun AsistenciaView(
                             )
                             Text(
                                 text = if (estado.pendientes == 0) {
-                                    "Marcas guardadas en el teléfono."
+                                    "Registros guardados en el teléfono."
                                 } else {
-                                    "Pendientes de sincronizar: ${estado.pendientes}."
+                                    "Pendientes de sincronizar: ${estado.pendientes} " +
+                                        "(marcas e intentos)."
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
