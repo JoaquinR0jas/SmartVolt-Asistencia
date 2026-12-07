@@ -66,7 +66,6 @@ import cl.smartvolt.asistencia.viewmodel.UsuariosViewModel
 // Pantalla del administrador para crear y desactivar usuarios.
 fun UsuariosView(
     onVolver: () -> Unit,
-    soloLectura: Boolean = false,
     viewModel: UsuariosViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
@@ -97,11 +96,7 @@ fun UsuariosView(
                 // ENCABEZADO
                 SmartVoltTopBar(
                     title = "Usuarios",
-                    subtitle = if (soloLectura) {
-                        "Consulta de usuarios (solo lectura)"
-                    } else {
-                        "Obreros, capataces y supervisores de la faena"
-                    },
+                    subtitle = "Obreros y capataces de la faena",
                     onBack = onVolver,
                     trailing = {
                         IconButton(onClick = viewModel::cargar) {
@@ -170,11 +165,6 @@ fun UsuariosView(
                         onClick = { viewModel.filtrarPorRol(Rol.CAPATAZ) }
                     )
                     FiltroRol(
-                        etiqueta = "Supervisor",
-                        seleccionado = estado.filtroRol == Rol.SUPERVISOR,
-                        onClick = { viewModel.filtrarPorRol(Rol.SUPERVISOR) }
-                    )
-                    FiltroRol(
                         etiqueta = "Obrero",
                         seleccionado = estado.filtroRol == Rol.OBRERO,
                         onClick = { viewModel.filtrarPorRol(Rol.OBRERO) }
@@ -198,8 +188,8 @@ fun UsuariosView(
                         TarjetaUsuario(
                             usuario = usuario,
                             capataz = nombreCapataz(usuario.capatazId),
-                            puedeDesactivar = !soloLectura && !esPropia,
-                            puedeRestablecer = !soloLectura,
+                            puedeDesactivar = !esPropia,
+                            puedeRestablecer = true,
                             onDesactivar = { viewModel.desactivar(usuario.id) },
                             onRestablecer = { restablecerUsuario = usuario }
                         )
@@ -208,7 +198,6 @@ fun UsuariosView(
 
                 Spacer(Modifier.height(20.dp))
                 // FORMULARIO DE CREACIÓN (solo el administrador)
-                if (!soloLectura) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -284,11 +273,6 @@ fun UsuariosView(
                                 seleccionado = estado.rol == Rol.CAPATAZ,
                                 onClick = { viewModel.seleccionarRol(Rol.CAPATAZ) }
                             )
-                            FiltroRol(
-                                etiqueta = "Supervisor",
-                                seleccionado = estado.rol == Rol.SUPERVISOR,
-                                onClick = { viewModel.seleccionarRol(Rol.SUPERVISOR) }
-                            )
                         }
 
                         if (estado.rol == Rol.OBRERO) {
@@ -337,7 +321,6 @@ fun UsuariosView(
                             Text(if (estado.guardando) "Creando..." else "Crear usuario")
                         }
                     }
-                }
                 }
                 Spacer(Modifier.height(24.dp))
             }

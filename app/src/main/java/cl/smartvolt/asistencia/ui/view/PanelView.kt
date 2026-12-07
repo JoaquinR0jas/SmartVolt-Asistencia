@@ -63,7 +63,7 @@ import cl.smartvolt.asistencia.viewmodel.PanelUiState
 import cl.smartvolt.asistencia.viewmodel.PanelViewModel
 
 @Composable
-// Panel del supervisor con el estado de la faena
+// Panel de la faena con el estado del día
 fun PanelView(
     onVolver: () -> Unit,
     viewModel: PanelViewModel = viewModel()

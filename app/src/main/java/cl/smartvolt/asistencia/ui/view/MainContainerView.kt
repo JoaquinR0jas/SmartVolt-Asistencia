@@ -151,35 +151,29 @@ fun MainContainerView(
                 )
             }
 
-            // panel operativo: admin, supervisor y capataz
+            // panel operativo: solo administrador y capataz
             composable(RUTA_PANEL) {
-                if (usuarioSesion.rol == Rol.ADMIN || usuarioSesion.rol == Rol.SUPERVISOR ||
-                    usuarioSesion.rol == Rol.CAPATAZ
-                ) {
+                if (usuarioSesion.rol == Rol.ADMIN || usuarioSesion.rol == Rol.CAPATAZ) {
                     PanelView(onVolver = { nav.popBackStack() })
                 } else {
                     AccesoDenegado(
                         titulo = "Panel de faena",
-                        detalle = "Esta sección está disponible para administradores, " +
-                            "supervisores y capataces.",
+                        detalle = "Esta sección está disponible para administradores y capataces.",
                         onVolver = { nav.popBackStack() }
                     )
                 }
             }
 
-            // usuarios: el admin los administra y el supervisor los revisa
+            // usuarios: solo el administrador crea y desactiva cuentas
             composable(RUTA_USUARIOS) {
-                if (usuarioSesion.rol != Rol.ADMIN && usuarioSesion.rol != Rol.SUPERVISOR) {
+                if (usuarioSesion.rol != Rol.ADMIN) {
                     AccesoDenegado(
                         titulo = "Usuarios",
-                        detalle = "Solo el administrador y el supervisor pueden ver los usuarios.",
+                        detalle = "Solo el administrador puede ver y administrar los usuarios.",
                         onVolver = { nav.popBackStack() }
                     )
                 } else {
-                    UsuariosView(
-                        onVolver = { nav.popBackStack() },
-                        soloLectura = usuarioSesion.rol == Rol.SUPERVISOR
-                    )
+                    UsuariosView(onVolver = { nav.popBackStack() })
                 }
             }
 
@@ -224,10 +218,10 @@ fun MainContainerView(
             }
 
             composable(RUTA_REPORTE) {
-                if (usuarioSesion.rol != Rol.ADMIN && usuarioSesion.rol != Rol.SUPERVISOR) {
+                if (usuarioSesion.rol != Rol.ADMIN && usuarioSesion.rol != Rol.CAPATAZ) {
                     AccesoDenegado(
                         titulo = "Registro del mes",
-                        detalle = "Solo el administrador y el supervisor pueden ver el registro.",
+                        detalle = "Solo el administrador y el capataz pueden ver el registro.",
                         onVolver = { nav.popBackStack() }
                     )
                 } else {

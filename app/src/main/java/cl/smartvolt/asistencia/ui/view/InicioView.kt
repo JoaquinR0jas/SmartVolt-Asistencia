@@ -104,7 +104,7 @@ fun InicioView(
     // Roles para decidir que accesos mostrar
     val esObrero = usuario.rol == Rol.OBRERO
     val esAdmin = usuario.rol == Rol.ADMIN
-    val esSupervisor = usuario.rol == Rol.SUPERVISOR
+
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -265,7 +265,7 @@ fun InicioView(
                     detalle = "Revisa tus registros y su estado.",
                     onClick = onIrHistorial
                 )
-                if (usuario.rol == Rol.CAPATAZ || esAdmin || esSupervisor) {
+                if (usuario.rol == Rol.CAPATAZ || esAdmin) {
                     AccesoCard(
                         icon = Icons.Outlined.Groups,
                         titulo = "Panel de faena",
@@ -281,7 +281,7 @@ fun InicioView(
                         onClick = onAbrirFaena
                     )
                 }
-                if (esAdmin || esSupervisor) {
+                if (esAdmin || usuario.rol == Rol.CAPATAZ) {
                     AccesoCard(
                         icon = Icons.Outlined.Description,
                         titulo = "Registro del mes",

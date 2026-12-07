@@ -122,7 +122,7 @@ class UsuariosViewModel(
         _uiState.update { it.copy(filtroRol = valor) }
     }
 
-    // Valida el formulario y crea un OBRERO, CAPATAZ o SUPERVISOR local.
+    // Valida el formulario y crea un OBRERO o CAPATAZ local.
     fun crear() {
         val estado = _uiState.value
         if (estado.guardando) return

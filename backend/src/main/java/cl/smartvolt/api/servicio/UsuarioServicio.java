@@ -25,7 +25,7 @@ import cl.smartvolt.api.repositorio.UsuarioRepositorio;
 public class UsuarioServicio {
 
     private static final Set<String> ROLES_VALIDOS =
-            Set.of("ADMIN", "SUPERVISOR", "CAPATAZ", "OBRERO");
+            Set.of("ADMIN", "CAPATAZ", "OBRERO");
     private static final Pattern CORREO_VALIDO =
             Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final int LIMITE_POR_DEFECTO = 500;

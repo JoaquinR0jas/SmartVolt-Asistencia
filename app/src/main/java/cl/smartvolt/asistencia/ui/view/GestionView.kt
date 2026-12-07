@@ -106,27 +106,11 @@ fun GestionView(
                             detalle = "Presentes, salidas y marcas del día.",
                             onClick = onAbrirPanel
                         )
-                    }
-
-                    // SUPERVISOR: revisa el panel y los usuarios, sin editar
-                    Rol.SUPERVISOR -> {
-                        TarjetaAccion(
-                            icon = Icons.Outlined.Groups,
-                            titulo = "Panel de faena",
-                            detalle = "Presentes, salidas y marcas del día.",
-                            onClick = onAbrirPanel
-                        )
                         TarjetaAccion(
                             icon = Icons.Outlined.Description,
                             titulo = "Registro del mes",
-                            detalle = "Horas, CSV y PDF en modo lectura.",
+                            detalle = "Horas, CSV y PDF de la faena.",
                             onClick = onAbrirReporte
-                        )
-                        TarjetaAccion(
-                            icon = Icons.Outlined.Person,
-                            titulo = "Usuarios",
-                            detalle = "Consulta la lista, sin crear ni desactivar.",
-                            onClick = onAbrirUsuarios
                         )
                     }
 
@@ -135,7 +119,7 @@ fun GestionView(
                         TarjetaAccion(
                             icon = Icons.Outlined.Person,
                             titulo = "Usuarios",
-                            detalle = "Crea obreros, capataces o supervisores, y desactiva cuentas.",
+                            detalle = "Crea obreros y capataces, y desactiva cuentas.",
                             onClick = onAbrirUsuarios
                         )
                         TarjetaAccion(

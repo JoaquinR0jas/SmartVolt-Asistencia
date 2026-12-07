@@ -136,7 +136,7 @@ fun ReporteView(
             // ENCABEZADO
             SmartVoltTopBar(
                 title = "Registro del mes",
-                subtitle = "${if (rol == Rol.SUPERVISOR) "Supervisión" else rol.etiqueta} - $nombreFaena",
+                subtitle = "${rol.etiqueta} - $nombreFaena",
                 onBack = onVolver,
                 trailing = {
                     IconButton(onClick = viewModel::cargar) {
