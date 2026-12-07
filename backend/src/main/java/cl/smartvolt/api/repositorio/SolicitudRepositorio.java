@@ -96,17 +96,32 @@ public class SolicitudRepositorio {
     }
 
     /**
-     * Inserta una solicitud del lote de sincronizacion. Si el approvalId ya
-     * existe, SQLite ignora la fila (INSERT OR IGNORE). Devuelve 1 si inserto
-     * y 0 si ya estaba.
+     * Guarda una solicitud del lote de sincronizacion. Si el approvalId ya
+     * existe se actualizan sus campos: la app es la fuente de verdad y una
+     * decision (APROBADA/RECHAZADA) tambien se reenvia con el mismo id.
+     * Reenviar el mismo lote no duplica filas.
      */
     public int insertarSiNoExiste(SolicitudHoraExtra solicitud) {
         return jdbc.update("""
-                INSERT OR IGNORE INTO solicitudes_horas_extra
+                INSERT INTO solicitudes_horas_extra
                     (approvalId, workerId, siteId, dateMillis, authorizedStartMillis,
                      authorizedEndMillis, approverRole, approverId, status, reason,
                      decisionNote, createdAtMillis)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(approvalId) DO UPDATE SET
+                    workerId = excluded.workerId,
+                    siteId = excluded.siteId,
+                    dateMillis = excluded.dateMillis,
+                    authorizedStartMillis = excluded.authorizedStartMillis,
+                    authorizedEndMillis = excluded.authorizedEndMillis,
+                    approverRole = excluded.approverRole,
+                    approverId = excluded.approverId,
+                    status = excluded.status,
+                    reason = excluded.reason,
+                    decisionNote = excluded.decisionNote,
+                    createdAtMillis = excluded.createdAtMillis
+                WHERE solicitudes_horas_extra.status = 'PENDIENTE'
+                   OR excluded.status <> 'PENDIENTE'
                 """,
                 solicitud.approvalId(),
                 solicitud.workerId(),

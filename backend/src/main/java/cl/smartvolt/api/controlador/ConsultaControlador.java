@@ -32,21 +32,24 @@ public class ConsultaControlador {
     @GetMapping("/asistencias")
     public List<AsistenciaVista> asistencias(
             @RequestParam(required = false) String siteId,
-            @RequestParam(required = false) String workerId) {
-        return vistas.listarAsistencias(siteId, workerId);
+            @RequestParam(required = false) String workerId,
+            @RequestParam(required = false) Integer limit) {
+        return vistas.listarAsistencias(siteId, workerId, limit);
     }
 
     @GetMapping("/solicitudes")
     public List<SolicitudVista> solicitudes(
             @RequestParam(required = false) String siteId,
-            @RequestParam(required = false) String workerId) {
-        return vistas.listarSolicitudes(siteId, workerId);
+            @RequestParam(required = false) String workerId,
+            @RequestParam(required = false) Integer limit) {
+        return vistas.listarSolicitudes(siteId, workerId, limit);
     }
 
     @GetMapping("/intentos")
     public List<IntentoVista> intentos(
             @RequestParam(required = false) String siteId,
-            @RequestParam(required = false) String workerId) {
-        return vistas.listarIntentos(siteId, workerId);
+            @RequestParam(required = false) String workerId,
+            @RequestParam(required = false) Integer limit) {
+        return vistas.listarIntentos(siteId, workerId, limit);
     }
 }

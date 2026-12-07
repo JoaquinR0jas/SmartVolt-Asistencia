@@ -29,12 +29,19 @@ public class ConfiguracionBaseDatos {
      */
     @Bean
     public DataSource dataSource(@Value("${smartvolt.db-path}") String rutaBase) throws IOException {
-        Path archivo = resolverRutaEscribible(Path.of(rutaBase).toAbsolutePath());
+        String ruta = rutaBase == null || rutaBase.isBlank()
+                ? "/tmp/smartvolt.db"
+                : rutaBase;
+        Path archivo = resolverRutaEscribible(Path.of(ruta).toAbsolutePath());
 
         SQLiteConfig configuracion = new SQLiteConfig();
         configuracion.setBusyTimeout(5000);
         configuracion.enforceForeignKeys(true);
         configuracion.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
+        // WAL permite que las lecturas de las vistas no esperen a una escritura
+        // de sincronizacion. La app es local-first, pero el backend recibe
+        // lotes y consultas al mismo tiempo.
+        configuracion.setJournalMode(SQLiteConfig.JournalMode.WAL);
 
         SQLiteDataSource dataSource = new SQLiteDataSource(configuracion);
         dataSource.setUrl("jdbc:sqlite:" + archivo);
@@ -47,7 +54,7 @@ public class ConfiguracionBaseDatos {
      */
     private Path resolverRutaEscribible(Path archivo) throws IOException {
         Path carpeta = archivo.getParent();
-        if (carpeta != null) {
+        if (carpeta != null && !Files.isDirectory(archivo)) {
             try {
                 Files.createDirectories(carpeta);
                 boolean carpetaOk = Files.isWritable(carpeta);

@@ -1,5 +1,7 @@
 package cl.smartvolt.api.modelo;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 /**
  * Intento de asistencia que la app no pudo concretar.
  *
@@ -7,6 +9,7 @@ package cl.smartvolt.api.modelo;
  * error de guardado) y los datos de ubicacion disponibles en ese momento.
  * No contiene claves ni datos de autenticacion.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record IntentoAsistencia(
         String id,
         String workerId,

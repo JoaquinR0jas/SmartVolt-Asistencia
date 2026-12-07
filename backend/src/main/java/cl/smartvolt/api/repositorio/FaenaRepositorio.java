@@ -72,4 +72,36 @@ public class FaenaRepositorio {
                 faena.active() ? 1 : 0
         );
     }
+
+    /**
+     * UPSERT atomico que solo actualiza si la version entrante no es menor a la
+     * guardada. Evita que dos PUT concurrentes dejen una version vieja despues
+     * de una nueva. Devuelve 1 si inserto/actualizo y 0 si la version quedo
+     * atras (el servicio responde 409).
+     */
+    public int guardarSiVersionNoBaja(Faena faena) {
+        return jdbc.update("""
+                INSERT INTO faenas
+                    (siteId, name, address, latitude, longitude, radiusMeters, perimeterVersion, active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(siteId) DO UPDATE SET
+                    name = excluded.name,
+                    address = excluded.address,
+                    latitude = excluded.latitude,
+                    longitude = excluded.longitude,
+                    radiusMeters = excluded.radiusMeters,
+                    perimeterVersion = excluded.perimeterVersion,
+                    active = excluded.active
+                WHERE excluded.perimeterVersion >= faenas.perimeterVersion
+                """,
+                faena.siteId(),
+                faena.name(),
+                faena.address(),
+                faena.latitude(),
+                faena.longitude(),
+                faena.radiusMeters(),
+                faena.perimeterVersion(),
+                faena.active() ? 1 : 0
+        );
+    }
 }
